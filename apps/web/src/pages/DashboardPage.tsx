@@ -142,8 +142,18 @@ export function DashboardPage() {
             <li className="flex items-center gap-2.5 text-muted">
               <Tick /> Budget, notes, links and files
             </li>
+            <li className="flex items-center gap-2.5">
+              <Tick done />
+              {can('amc.read') ? (
+                <Link to="/maintenance" className="font-semibold text-accent">
+                  Maintenance contracts and checks
+                </Link>
+              ) : (
+                'Maintenance contracts and checks'
+              )}
+            </li>
             <li className="flex items-center gap-2.5 text-muted">
-              <Tick /> Maintenance contracts and the nightly sweep
+              <Tick /> Dashboards, reports and the nightly sweep
             </li>
           </ul>
         </section>

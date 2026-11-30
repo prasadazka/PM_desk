@@ -230,6 +230,8 @@ model Project {
   milestones Milestone[]
   tags       ProjectTag[]
   tickets    Ticket[]
+  contracts  MaintenanceContract[]
+  checks     MaintenanceCheck[]
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -382,4 +384,76 @@ model Ticket {
   @@index([source])
   @@index([assigneeId])
   @@index([reportedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance: AMC contracts and recurring checks
+// ---------------------------------------------------------------------------
+
+/// An annual maintenance contract on a project. A project can have several
+/// over the years — last year's and this year's — so these are periods, not a
+/// single set of fields hung off the project.
+model MaintenanceContract {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// What the client calls it, e.g. "AMC 2026-27".
+  label String
+
+  periodStart DateTime
+  periodEnd   DateTime
+
+  /// Minutes, to match how tickets record time — hours as a decimal invites
+  /// rounding arguments at renewal.
+  bundledMinutes Int @default(0)
+
+  /// Paise per hour for anything beyond the bundle. Integer, never a float.
+  overageRateMinor Int?
+  currency         String @default("INR")
+
+  /// Days before the end date that this starts showing as due for renewal.
+  renewalNoticeDays Int     @default(30)
+  autoRenew         Boolean @default(false)
+
+  notes String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([periodEnd])
+  @@index([deletedAt])
+}
+
+/// Something that has to be looked at again: a certificate that expires, a
+/// backup that needs verifying, a domain coming up for renewal.
+model MaintenanceCheck {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// SSL / DOMAIN / BACKUP / UPTIME / OTHER — validated in @pm-desk/types.
+  kind  String  @default("OTHER")
+  label String
+  notes String?
+
+  /// When it next needs attention. For a certificate this is its expiry.
+  dueAt DateTime
+
+  /// Null for a one-off such as a certificate expiry; set for anything that
+  /// comes round again, which is what completing it rolls forward by.
+  intervalDays Int?
+
+  lastCompletedAt   DateTime?
+  lastCompletedById String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([dueAt])
+  @@index([deletedAt])
 }

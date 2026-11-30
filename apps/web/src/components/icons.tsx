@@ -63,6 +63,12 @@ export const TicketIcon = (p: IconProps) => (
   </svg>
 );
 
+export const WrenchIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M15.5 3.5a5 5 0 0 0-6.2 6.2L3.6 15.4a2 2 0 0 0 2.8 2.8l5.7-5.7a5 5 0 0 0 6.2-6.2l-2.8 2.8-2.1-2.1 2.1-2.1z" />
+  </svg>
+);
+
 export const PlusIcon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M12 5v14M5 12h14" />

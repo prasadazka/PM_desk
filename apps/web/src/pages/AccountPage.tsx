@@ -83,6 +83,11 @@ export function AccountPage() {
             Elsewhere
           </h2>
           <div className="mt-2.5 flex flex-wrap gap-2">
+            {can('amc.read') ? (
+              <Link to="/maintenance" className="btn-secondary h-10 px-3 text-xs">
+                Maintenance
+              </Link>
+            ) : null}
             {can('client.read') ? (
               <Link to="/clients" className="btn-secondary h-10 px-3 text-xs">
                 Clients

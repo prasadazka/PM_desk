@@ -9,6 +9,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { ProjectFormPage } from './pages/ProjectFormPage';
+import { MaintenancePage } from './pages/MaintenancePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { TicketsPage } from './pages/TicketsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -130,6 +131,14 @@ export default function App() {
           element={
             <Guard capability="ticket.read">
               <TicketsPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="/maintenance"
+          element={
+            <Guard capability="amc.read">
+              <MaintenancePage />
             </Guard>
           }
         />
