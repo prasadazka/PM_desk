@@ -13,9 +13,9 @@ import {
   isBlockedUpload,
 } from '@pm-desk/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
 
-import { ApiError, api, getAccessToken } from '../lib/api';
+import { ApiError, api, apiDownload, getAccessToken } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
 import { Alert } from './Alert';
@@ -40,15 +40,39 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
   if (tabs.length === 0) return null;
 
+  /**
+   * Left and right arrows move between the tabs, and only the current one is
+   * in the tab order — the keyboard pattern a tablist is expected to follow.
+   */
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+
+    const at = tabs.findIndex((entry) => entry.key === tab);
+    const next = tabs[(at + step + tabs.length) % tabs.length];
+    setTab(next.key);
+    document.getElementById(`workspace-tab-${next.key}`)?.focus();
+  };
+
   return (
     <section className="card">
-      <div className="flex gap-1 border-b border-line px-2 py-2">
+      <div
+        role="tablist"
+        aria-label="Project workspace"
+        className="flex gap-1 border-b border-line px-2 py-2"
+      >
         {tabs.map((entry) => (
           <button
             key={entry.key}
+            id={`workspace-tab-${entry.key}`}
             type="button"
+            role="tab"
+            aria-selected={tab === entry.key}
+            aria-controls={`workspace-panel-${entry.key}`}
+            tabIndex={tab === entry.key ? 0 : -1}
             onClick={() => setTab(entry.key)}
-            aria-pressed={tab === entry.key}
+            onKeyDown={onKeyDown}
             className={`h-10 rounded-field px-3.5 text-xs font-semibold ${
               tab === entry.key ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-canvas'
             }`}
@@ -58,9 +82,15 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         ))}
       </div>
 
-      {tab === 'notes' ? <Notes projectId={projectId} /> : null}
-      {tab === 'links' ? <Links projectId={projectId} /> : null}
-      {tab === 'files' ? <Files projectId={projectId} /> : null}
+      <div
+        id={`workspace-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`workspace-tab-${tab}`}
+      >
+        {tab === 'notes' ? <Notes projectId={projectId} /> : null}
+        {tab === 'links' ? <Links projectId={projectId} /> : null}
+        {tab === 'files' ? <Files projectId={projectId} /> : null}
+      </div>
     </section>
   );
 }
@@ -302,9 +332,70 @@ function Notes({ projectId }: { projectId: string }) {
                         {reply.editedAt ? ' · edited' : ''}
                       </span>
                     </div>
-                    <p className="mt-0.5 whitespace-pre-wrap text-[12px] leading-relaxed">
-                      {reply.body}
-                    </p>
+                    {editing === reply.id ? (
+                      <div className="mt-1.5">
+                        <label htmlFor={`edit-${reply.id}`} className="sr-only">
+                          Edit reply
+                        </label>
+                        <textarea
+                          id={`edit-${reply.id}`}
+                          rows={2}
+                          value={editBody}
+                          onChange={(event) => setEditBody(event.target.value)}
+                          className="input h-auto resize-none py-2.5"
+                        />
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            disabled={change.isPending || !editBody.trim()}
+                            onClick={() =>
+                              change.mutate({ id: reply.id, patch: { body: editBody.trim() } })
+                            }
+                            className="btn-primary h-9 px-3 text-xs"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(null)}
+                            className="btn-secondary h-9 px-3 text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 whitespace-pre-wrap text-[12px] leading-relaxed">
+                        {reply.body}
+                      </p>
+                    )}
+
+                    {/* A reply is somebody's words too, so it can be
+                        corrected and withdrawn like any other note. */}
+                    {(reply.author?.id === user?.id || can('project.update')) &&
+                    editing !== reply.id ? (
+                      <div className="mt-1 flex gap-2">
+                        {reply.author?.id === user?.id ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing(reply.id);
+                              setEditBody(reply.body);
+                            }}
+                            className="text-[11px] font-semibold text-muted hover:text-ink"
+                          >
+                            Edit
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setRemoving(reply)}
+                          className="text-[11px] font-semibold text-bad-ink hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -313,10 +404,15 @@ function Notes({ projectId }: { projectId: string }) {
         ))}
       </ul>
 
+      {/* A reply has no replies of its own, so don't warn about losing them. */}
       <ConfirmDialog
         open={removing !== null}
-        title="Remove this note?"
-        description="It disappears from the project along with any replies to it."
+        title={removing?.parentId ? 'Remove this reply?' : 'Remove this note?'}
+        description={
+          removing?.parentId
+            ? 'It disappears from the thread.'
+            : 'It disappears from the project along with any replies to it.'
+        }
         confirmLabel="Remove"
         busy={remove.isPending}
         onConfirm={() => removing && remove.mutate(removing.id)}
@@ -337,6 +433,17 @@ function Links({ projectId }: { projectId: string }) {
   const [sensitive, setSensitive] = useState(false);
   const [removing, setRemoving] = useState<ProjectLinkSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * Anyone on the project can add a repository or staging URL. Restricting a
+   * link is a manager's call, so those kinds are not offered to everyone
+   * else — the server refuses them too, but being asked for something and
+   * then refused is no way to treat anybody.
+   */
+  const maySeeSecrets = can('credential.view');
+  const kinds = maySeeSecrets
+    ? LINK_KINDS
+    : LINK_KINDS.filter((option) => !SENSITIVE_BY_DEFAULT.includes(option));
 
   const links = useQuery({
     queryKey: ['links', projectId],
@@ -457,11 +564,11 @@ function Links({ projectId }: { projectId: string }) {
                   setKind(next);
                   // Credentials and hosting default to restricted; the safe
                   // default is the quiet one.
-                  setSensitive(SENSITIVE_BY_DEFAULT.includes(next));
+                  setSensitive(maySeeSecrets && SENSITIVE_BY_DEFAULT.includes(next));
                 }}
                 className="input mt-1.5"
               >
-                {LINK_KINDS.map((option) => (
+                {kinds.map((option) => (
                   <option key={option} value={option}>
                     {LINK_KIND_LABELS[option]}
                   </option>
@@ -495,15 +602,17 @@ function Links({ projectId }: { projectId: string }) {
             />
           </div>
 
-          <label className="flex items-center gap-2.5 text-[13px] font-medium">
-            <input
-              type="checkbox"
-              checked={sensitive}
-              onChange={(event) => setSensitive(event.target.checked)}
-              className="h-4 w-4 accent-accent"
-            />
-            Restricted — hide the address from anyone without credential access
-          </label>
+          {maySeeSecrets ? (
+            <label className="flex items-center gap-2.5 text-[13px] font-medium">
+              <input
+                type="checkbox"
+                checked={sensitive}
+                onChange={(event) => setSensitive(event.target.checked)}
+                className="h-4 w-4 accent-accent"
+              />
+              Restricted — hide the address from anyone without credential access
+            </label>
+          ) : null}
 
           <button
             type="submit"
@@ -536,6 +645,7 @@ function Files({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AttachmentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -605,6 +715,36 @@ function Files({ projectId }: { projectId: string }) {
     },
   });
 
+  /**
+   * Fetched with the access token, then handed to the browser as a blob.
+   * A bare link cannot carry an Authorization header, so one just gets a
+   * 401 — which is exactly what the Download button used to do.
+   */
+  const download = async (file: AttachmentSummary) => {
+    setError(null);
+    setDownloading(file.id);
+    try {
+      const { blob, filename } = await apiDownload(
+        `/files/${file.id}/download`,
+        file.filename,
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      // Released on the next tick: revoking immediately can cancel the
+      // save in some browsers.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(describe(cause));
+    } finally {
+      setDownloading(null);
+    }
+  };
+
   return (
     <div className="p-4">
       {error ? (
@@ -656,12 +796,15 @@ function Files({ projectId }: { projectId: string }) {
                 {file.uploadedBy ? ` · ${file.uploadedBy.name}` : ''}
               </p>
             </div>
-            <a
-              href={`/api/v1/files/${file.id}/download`}
+            <button
+              type="button"
+              disabled={downloading === file.id}
+              onClick={() => void download(file)}
               className="btn-secondary h-9 shrink-0 px-2.5 text-xs"
             >
+              {downloading === file.id ? <Spinner className="h-4 w-4" /> : null}
               Download
-            </a>
+            </button>
             {file.uploadedBy?.id === user?.id || can('project.update') ? (
               <button
                 type="button"

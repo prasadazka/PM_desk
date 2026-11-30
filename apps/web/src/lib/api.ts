@@ -89,6 +89,56 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 }
 
 /**
+ * Fetches a file through the same auth path as everything else, and hands
+ * back the bytes plus the name the server sent.
+ *
+ * A plain `<a href>` cannot carry the Authorization header, so a download
+ * link on its own gets a 401 — the access token lives in memory, not in a
+ * cookie the browser would attach. Fetching it here keeps one auth
+ * mechanism, refresh-and-retry included.
+ */
+export async function apiDownload(
+  path: string,
+  fallbackName: string,
+  retried = false,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(`${BASE}${path}`, {
+    credentials: 'include',
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+  });
+
+  if (response.status === 401 && !retried) {
+    const renewed = await refreshAccessToken();
+    if (renewed) return apiDownload(path, fallbackName, true);
+    notifySessionLost();
+    throw new ApiError(401, null);
+  }
+
+  if (!response.ok) throw new ApiError(response.status, await safeBody(response));
+
+  return {
+    blob: await response.blob(),
+    filename: filenameFrom(response.headers.get('content-disposition')) ?? fallbackName,
+  };
+}
+
+/** Reads the filename out of a Content-Disposition header. */
+function filenameFrom(header: string | null): string | null {
+  if (!header) return null;
+
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (encoded?.[1]) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // Malformed escape — fall through to the plain form.
+    }
+  }
+
+  return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? null;
+}
+
+/**
  * Exchanges the refresh cookie for a new session. Every entry point goes
  * through here, so concurrent callers share one request rather than racing
  * each other's token rotation.

@@ -65,7 +65,7 @@ export class WorkspaceService {
   // --- notes -------------------------------------------------------------
 
   async listNotes(projectId: string, actor: RequestUser): Promise<ProjectNoteSummary[]> {
-    await this.assertProjectVisible(projectId, actor);
+    await this.assertProjectVisible(projectId, actor, { allowArchived: true });
 
     const notes = await this.prisma.projectNote.findMany({
       where: { projectId, deletedAt: null },
@@ -138,6 +138,7 @@ export class WorkspaceService {
     request: Request,
   ): Promise<ProjectNoteSummary> {
     const existing = await this.loadNote(id, actor);
+    if (existing.project.deletedAt) throw archived();
 
     // Your words are yours to change. Pinning is about the project, so it is
     // a manager's call rather than the author's.
@@ -176,6 +177,7 @@ export class WorkspaceService {
 
   async removeNote(id: string, actor: RequestUser, request: Request): Promise<void> {
     const note = await this.loadNote(id, actor);
+    if (note.project.deletedAt) throw archived();
 
     const mine = note.authorId === actor.id;
     if (!mine && !actor.capabilities.includes('project.update')) {
@@ -200,7 +202,7 @@ export class WorkspaceService {
   // --- links -------------------------------------------------------------
 
   async listLinks(projectId: string, actor: RequestUser): Promise<ProjectLinkSummary[]> {
-    await this.assertProjectVisible(projectId, actor);
+    await this.assertProjectVisible(projectId, actor, { allowArchived: true });
 
     const links = await this.prisma.projectLink.findMany({
       where: { projectId, deletedAt: null },
@@ -226,6 +228,19 @@ export class WorkspaceService {
     }
 
     const kind = dto.kind ?? 'OTHER';
+    const sensitive = dto.isSensitive ?? SENSITIVE_BY_DEFAULT.includes(kind);
+
+    /**
+     * Creating a link nobody but credential holders may see is their job,
+     * not everyone's — and someone who cannot read it back should not be
+     * able to put it there in the first place.
+     */
+    if (sensitive && !actor.capabilities.includes('credential.view')) {
+      throw new ForbiddenException(
+        'Only a manager or admin can add a restricted link. Ask one to add it, or untick restricted.',
+      );
+    }
+
     const link = await this.prisma.projectLink.create({
       data: {
         projectId: dto.projectId,
@@ -235,7 +250,7 @@ export class WorkspaceService {
         notes: dto.notes?.trim() || null,
         // A credentials or hosting link is treated as sensitive unless the
         // person says otherwise — the safe default is the quiet one.
-        isSensitive: dto.isSensitive ?? SENSITIVE_BY_DEFAULT.includes(kind),
+        isSensitive: sensitive,
       },
     });
 
@@ -259,6 +274,7 @@ export class WorkspaceService {
     request: Request,
   ): Promise<ProjectLinkSummary> {
     const existing = await this.loadLink(id, actor);
+    if (existing.project.deletedAt) throw archived();
 
     // Changing where a withheld link points is not something to do without
     // being allowed to see where it points now.
@@ -275,6 +291,12 @@ export class WorkspaceService {
         );
       }
       url = normalised;
+    }
+
+    if (dto.isSensitive === true && !actor.capabilities.includes('credential.view')) {
+      throw new ForbiddenException(
+        'Only a manager or admin can restrict a link.',
+      );
     }
 
     const link = await this.prisma.projectLink.update({
@@ -302,6 +324,7 @@ export class WorkspaceService {
 
   async removeLink(id: string, actor: RequestUser, request: Request): Promise<void> {
     const link = await this.loadLink(id, actor);
+    if (link.project.deletedAt) throw archived();
 
     if (link.isSensitive && !actor.capabilities.includes('credential.view')) {
       throw new ForbiddenException('You cannot remove a link you are not shown.');
@@ -328,7 +351,7 @@ export class WorkspaceService {
     projectId: string,
     actor: RequestUser,
   ): Promise<AttachmentSummary[]> {
-    await this.assertProjectVisible(projectId, actor);
+    await this.assertProjectVisible(projectId, actor, { allowArchived: true });
 
     const files = await this.prisma.attachment.findMany({
       where: { projectId, deletedAt: null },
@@ -435,8 +458,10 @@ export class WorkspaceService {
   async removeFile(id: string, actor: RequestUser, request: Request): Promise<void> {
     const file = await this.prisma.attachment.findFirst({
       where: { id, deletedAt: null, project: this.projectScope(actor) },
+      include: { project: { select: { deletedAt: true } } },
     });
     if (!file) throw new NotFoundException('That file does not exist.');
+    if (file.project.deletedAt) throw archived();
 
     const mine = file.uploadedById === actor.id;
     if (!mine && !actor.capabilities.includes('project.update')) {
@@ -469,12 +494,22 @@ export class WorkspaceService {
     return { OR: [{ managerId: actor.id }, { members: { some: { userId: actor.id } } }] };
   }
 
-  private async assertProjectVisible(projectId: string, actor: RequestUser): Promise<void> {
+  /**
+   * An archived project keeps its record: its notes, links and files stay
+   * readable, the way its tickets and maintenance checks do. Nothing new goes
+   * on it and nothing on it changes, so writers leave `allowArchived` unset.
+   */
+  private async assertProjectVisible(
+    projectId: string,
+    actor: RequestUser,
+    options: { allowArchived?: boolean } = {},
+  ): Promise<void> {
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, deletedAt: null, ...this.projectScope(actor) },
-      select: { id: true },
+      where: { id: projectId, ...this.projectScope(actor) },
+      select: { id: true, deletedAt: true },
     });
     if (!project) throw new NotFoundException('That project does not exist.');
+    if (project.deletedAt && !options.allowArchived) throw archived();
   }
 
   /** A file cannot be hung off a ticket or milestone on another project. */
@@ -502,6 +537,7 @@ export class WorkspaceService {
   private async loadNote(id: string, actor: RequestUser) {
     const note = await this.prisma.projectNote.findFirst({
       where: { id, deletedAt: null, project: this.projectScope(actor) },
+      include: { project: { select: { deletedAt: true } } },
     });
     if (!note) throw new NotFoundException('That note does not exist.');
     return note;
@@ -510,10 +546,16 @@ export class WorkspaceService {
   private async loadLink(id: string, actor: RequestUser) {
     const link = await this.prisma.projectLink.findFirst({
       where: { id, deletedAt: null, project: this.projectScope(actor) },
+      include: { project: { select: { deletedAt: true } } },
     });
     if (!link) throw new NotFoundException('That link does not exist.');
     return link;
   }
+}
+
+/** Said the same way wherever a write lands on an archived project. */
+function archived(): ForbiddenException {
+  return new ForbiddenException('That project is archived, so its record cannot be changed.');
 }
 
 /** Strips any directory part and control characters from a sent filename. */

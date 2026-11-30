@@ -86,6 +86,10 @@ const MEMBER_CAPS: Capability[] = [
   'note.read',
   'note.create',
   'link.read',
+  // Adding a repository or staging URL is ordinary delivery work. The
+  // service still refuses to let anyone without `credential.view` create,
+  // edit or remove a restricted link.
+  'link.manage',
   'file.upload',
   'team.read',
   'user.read',
