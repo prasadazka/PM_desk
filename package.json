@@ -1,0 +1,32 @@
+{
+  "name": "pm-desk",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@nestjs/core",
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "prisma"
+    ]
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pm-desk/types build && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @pm-desk/api dev",
+    "dev:web": "pnpm --filter @pm-desk/web dev",
+    "build": "pnpm --filter @pm-desk/types build && pnpm --filter @pm-desk/api build && pnpm --filter @pm-desk/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "db:push": "pnpm --filter @pm-desk/api db:push",
+    "db:migrate": "pnpm --filter @pm-desk/api db:migrate",
+    "db:seed": "pnpm --filter @pm-desk/api db:seed",
+    "db:studio": "pnpm --filter @pm-desk/api db:studio",
+    "db:backup": "pnpm --filter @pm-desk/api db:backup",
+    "test:e2e": "pnpm --filter @pm-desk/web test:e2e"
+  }
+}

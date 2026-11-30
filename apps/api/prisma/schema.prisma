@@ -1,0 +1,385 @@
+// PM Desk — data model.
+//
+// SQLite notes that shape everything here:
+//   * no native enums -> role and action columns are plain strings, validated
+//     against the constants in @pm-desk/types
+//   * no Decimal we would trust for money -> amounts are integers in the minor
+//     unit (paise), never floats
+//   * soft deletes via `deletedAt`, because an internal tool should never lose
+//     an audit trail to a stray click
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String  @id @default(cuid())
+  email       String  @unique
+  name        String
+  designation String?
+  phone       String?
+
+  passwordHash       String
+  /// Forced change at next login. Set when an account is created or reset.
+  mustChangePassword Boolean @default(true)
+  /// Bumped on deactivate / password reset / role change so live access tokens die.
+  tokenVersion       Int     @default(0)
+
+  role     String  @default("MEMBER")
+  isActive Boolean @default(true)
+
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  createdById  String?
+  createdBy    User?   @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers User[]  @relation("UserCreatedBy")
+
+  refreshTokens   RefreshToken[]
+  teamMembers     TeamMember[]
+  ledTeams        Team[]          @relation("TeamLead")
+  auditLogs       AuditLog[]      @relation("AuditActor")
+  managedProjects Project[]       @relation("ProjectManager")
+  projectRoles    ProjectMember[]
+  ownedMilestones Milestone[]     @relation("MilestoneOwner")
+  raisedTickets   Ticket[]        @relation("TicketRaisedBy")
+  assignedTickets Ticket[]        @relation("TicketAssignee")
+
+  @@index([role])
+  @@index([isActive])
+  @@index([deletedAt])
+}
+
+/// One row per issued refresh token, stored as a SHA-256 hash. Rotating on every
+/// refresh means a stolen token is usable once at most, and reuse of a rotated
+/// token revokes the whole chain.
+model RefreshToken {
+  id        String @id @default(cuid())
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  /// Set when this token was rotated, pointing at its replacement.
+  replacedById String?
+
+  userAgent String?
+  ip        String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Team {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  leadId String?
+  lead   User?   @relation("TeamLead", fields: [leadId], references: [id], onDelete: SetNull)
+
+  members  TeamMember[]
+  projects Project[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([deletedAt])
+}
+
+model TeamMember {
+  id     String @id @default(cuid())
+  teamId String
+  userId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  isLead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+/// Append-only. Written by AuditService on every state change that matters, and
+/// never updated or deleted by application code.
+model AuditLog {
+  id      String  @id @default(cuid())
+  actorId String?
+  actor   User?   @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  /// e.g. "auth.login", "user.create", "user.role_change"
+  action   String
+  /// e.g. "User", "Team"
+  entity   String
+  entityId String?
+  summary  String
+
+  /// JSON blob as text — SQLite's JSON support through Prisma is not something
+  /// to lean on, and nothing queries inside this.
+  metadata String?
+
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Delivery: clients, projects, milestones
+// ---------------------------------------------------------------------------
+
+/// A client organisation. Reference data only — clients have no login, so there
+/// is no account here, just who they are and who to talk to.
+model Client {
+  id       String  @id @default(cuid())
+  name     String
+  industry String?
+  website  String?
+  notes    String?
+  isActive Boolean @default(true)
+
+  contacts ClientContact[]
+  projects Project[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+
+  @@index([deletedAt])
+  @@index([isActive])
+}
+
+model ClientContact {
+  id       String @id @default(cuid())
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  name        String
+  email       String?
+  phone       String?
+  designation String?
+  /// The person tickets get logged against by default.
+  isPrimary   Boolean @default(false)
+
+  tickets Ticket[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+model Project {
+  id          String  @id @default(cuid())
+  /// Human-readable and quoted in conversation, e.g. AZK-2411. Unique, and not
+  /// reused after archiving, because it turns up in invoices and tickets. It is
+  /// deliberately NOT the primary key: a mistyped code has to stay correctable
+  /// without rewriting every child row.
+  code        String  @unique
+  name        String
+  description String?
+
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id])
+
+  managerId String
+  manager   User   @relation("ProjectManager", fields: [managerId], references: [id])
+
+  teamId String?
+  team   Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  /// Validated against the constants in @pm-desk/types; SQLite has no enums.
+  type     String @default("NEW_BUILD")
+  status   String @default("PLANNING")
+  priority String @default("P2")
+
+  startDate      DateTime
+  plannedEndDate DateTime
+  /// Set when a deadline moves. The gap against plannedEndDate is the slip.
+  revisedEndDate DateTime?
+  actualEndDate  DateTime?
+
+  /// 0–100. Normally left null and derived from milestones; set only when a
+  /// manager deliberately overrides that number.
+  progressOverride Int?
+
+  /// Paise, never a float. Spend lands in the budget module later.
+  budgetAllocatedMinor Int?
+  currency             String @default("INR")
+  billingModel         String @default("FIXED")
+
+  members    ProjectMember[]
+  milestones Milestone[]
+  tags       ProjectTag[]
+  tickets    Ticket[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+
+  @@index([clientId])
+  @@index([managerId])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model ProjectMember {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// What they do here, which is separate from their system role.
+  role String @default("MEMBER")
+
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+/// An interim deadline. These are the unit of progress: no tasks, by design.
+model Milestone {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  title       String
+  deliverable String?
+  dueDate     DateTime
+  status      String   @default("PENDING")
+
+  ownerId String?
+  owner   User?   @relation("MilestoneOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  completedAt DateTime?
+  sortOrder   Int       @default(0)
+
+  tickets Ticket[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model Tag {
+  id    String  @id @default(cuid())
+  name  String  @unique
+  /// TECH / SERVICE / COMMERCIAL / FLAG — keeps the list navigable at scale.
+  group String  @default("OTHER")
+  color String?
+
+  projects ProjectTag[]
+
+  createdAt DateTime @default(now())
+}
+
+model ProjectTag {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tagId     String
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, tagId])
+  @@index([tagId])
+}
+
+// ---------------------------------------------------------------------------
+// Tickets
+// ---------------------------------------------------------------------------
+
+/// One table for both internal issues and client requests, told apart by
+/// `source`. Two near-identical tables would mean two screens, two filters and
+/// reports that have to UNION; a flag gives both views for free.
+model Ticket {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// Per-project counter. The number shown is built from the project's current
+  /// code, so renaming a project keeps its tickets consistent with it.
+  sequence Int
+
+  title           String
+  description     String?
+  /// The client's own words, pasted in untouched. Kept verbatim so there is no
+  /// argument later about what was actually asked for.
+  originalMessage String?
+
+  /// Validated against the constants in @pm-desk/types.
+  source   String @default("TEAM")
+  category String @default("BUG")
+  priority String @default("P3")
+  status   String @default("NEW")
+
+  /// How it reached us. `APP` for anything raised in here; the rest record a
+  /// conversation that happened somewhere else.
+  intakeChannel String @default("APP")
+
+  /// Always the signed-in person who typed it in.
+  raisedById String
+  raisedBy   User   @relation("TicketRaisedBy", fields: [raisedById], references: [id])
+
+  /// Set when a manager logs something on a client's behalf.
+  reportedByContactId String?
+  reportedByContact   ClientContact? @relation(fields: [reportedByContactId], references: [id], onDelete: SetNull)
+
+  assigneeId String?
+  assignee   User?   @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  /// Optional: a ticket that belongs to a specific deadline.
+  milestoneId String?
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  /// When the client actually raised it, which is often well before anyone got
+  /// round to typing it in. Age is measured from here, not from createdAt —
+  /// otherwise the numbers measure our logging habit, not our response.
+  reportedAt DateTime
+
+  firstResponseAt DateTime?
+  resolvedAt      DateTime?
+  closedAt        DateTime?
+  closedById      String?
+
+  resolutionNotes String?
+  reopenCount     Int     @default(0)
+
+  /// For the maintenance module: billable work draws down an AMC bundle.
+  billable     Boolean @default(false)
+  minutesSpent Int     @default(0)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([projectId, sequence])
+  @@index([projectId])
+  @@index([status])
+  @@index([source])
+  @@index([assigneeId])
+  @@index([reportedAt])
+}

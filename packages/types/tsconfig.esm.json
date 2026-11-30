@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "module": "ES2022",
+    // Bundler resolution lets the sources keep extensionless relative imports;
+    // Vite resolves them when it consumes this build.
+    "moduleResolution": "Bundler",
+    "declaration": false,
+    "sourceMap": true,
+    "outDir": "dist/esm",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts"]
+}

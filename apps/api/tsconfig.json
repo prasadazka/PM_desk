@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "declaration": false,
+    "removeComments": false,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "sourceMap": true,
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "incremental": true,
+    // Must live inside outDir: Nest's `deleteOutDir` wipes dist, and a build
+    // cache left outside it would then report everything as up to date and
+    // emit nothing.
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    "skipLibCheck": true,
+    "strict": true,
+    "strictNullChecks": true,
+    "noImplicitAny": true,
+    "strictBindCallApply": true,
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true
+  },
+  // Only `src` is compiled, so the entry point lands at dist/main.js. The seed
+  // and backup scripts run through tsx and are typechecked by
+  // tsconfig.scripts.json instead.
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

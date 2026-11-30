@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+
+  /* Numbers in tables, progress figures and money must not jitter between rows. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-canvas;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface border border-line rounded-card;
+  }
+
+  .label {
+    @apply block text-[11px] font-semibold text-muted tracking-[0.2px];
+  }
+
+  /* Marks a field the form will not submit without. */
+  .label-required::after {
+    content: ' *';
+    @apply text-bad-ink;
+  }
+
+  .input {
+    @apply h-tap w-full rounded-field border border-field bg-surface px-3 text-sm
+           font-medium text-ink placeholder:font-normal placeholder:text-muted
+           focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25;
+  }
+
+  .btn {
+    @apply inline-flex h-tap items-center justify-center gap-2 rounded-field px-4
+           text-sm font-semibold transition-colors disabled:cursor-not-allowed
+           disabled:opacity-55;
+  }
+
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-accent-strong;
+  }
+
+  .btn-secondary {
+    @apply btn border border-field bg-surface text-ink hover:bg-canvas;
+  }
+
+  .btn-ghost {
+    @apply btn text-accent hover:bg-accent-soft;
+  }
+
+  .btn-danger {
+    @apply btn border border-bad/35 bg-bad-soft text-bad-ink hover:bg-bad/10;
+  }
+
+  .chip {
+    @apply inline-flex items-center rounded-chip px-2 py-1 text-[10px]
+           font-bold uppercase tracking-[0.3px];
+  }
+}

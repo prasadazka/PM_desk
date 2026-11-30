@@ -1,0 +1,6 @@
+# Normalise to LF in the repository, whatever the working copy uses. Without
+# this, every file committed from Windows shows up as changed on a Mac or in CI.
+* text=auto eol=lf
+
+# Generated, and noisy in review.
+pnpm-lock.yaml linguist-generated=true -diff
