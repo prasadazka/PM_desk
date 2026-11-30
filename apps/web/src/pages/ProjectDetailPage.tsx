@@ -423,7 +423,7 @@ export function ProjectDetailPage() {
             : project.liveContractCount > 0
               ? `This project has ${project.liveContractCount} maintenance contract${
                   project.liveContractCount === 1 ? '' : 's'
-                } still running, with hours and any overage attached. End or remove ${
+                } still live or upcoming, with hours and any overage attached. Remove ${
                   project.liveContractCount === 1 ? 'it' : 'them'
                 } first.`
               : 'It disappears from the project list and is marked cancelled. Its closed tickets, contracts and history stay findable.'

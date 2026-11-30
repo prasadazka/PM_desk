@@ -325,7 +325,7 @@ export function MaintenancePage() {
                   {can('amc.manage') ? (
                     <button
                       type="button"
-                      disabled={complete.isPending || check.isDone}
+                      disabled={complete.isPending || check.isDone || check.isPaused}
                       onClick={() => complete.mutate(check.id)}
                       aria-label={`Mark ${check.label} done`}
                       className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
@@ -354,7 +354,9 @@ export function MaintenancePage() {
                             : 'text-muted'
                       }`}
                     >
-                      {check.isDone
+                      {check.isPaused
+                        ? `Paused · project archived, nothing to do`
+                        : check.isDone
                         ? `Done ${formatDay(check.lastCompletedAt)} · one-off, nothing further`
                         : `${
                             check.isOverdue

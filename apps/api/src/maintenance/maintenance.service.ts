@@ -262,6 +262,7 @@ export class MaintenanceService {
         ...(projectId ? { projectId } : {}),
         project: this.projectScope(actor),
       },
+      include: { project: { select: { deletedAt: true } } },
       orderBy: { dueAt: 'asc' },
     });
 
@@ -496,6 +497,7 @@ export class MaintenanceService {
               projectId: contract.projectId,
               deletedAt: null,
               dueAt: { lt: now },
+              project: { deletedAt: null },
               // A finished one-off is done, not overdue.
               NOT: { AND: [{ intervalDays: null }, { lastCompletedAt: { not: null } }] },
             },
@@ -557,12 +559,17 @@ type CheckRow = {
   dueAt: Date;
   intervalDays: number | null;
   lastCompletedAt: Date | null;
+  project?: { deletedAt: Date | null };
 };
 
 function toCheckSummary(check: CheckRow, now = new Date()): MaintenanceCheckSummary {
   const daysUntilDue = wholeDaysBetween(now, check.dueAt);
   const isRecurring = check.intervalDays !== null;
   const isDone = !isRecurring && check.lastCompletedAt !== null;
+  // Archiving a project parks its checks: nobody is working on it, so
+  // nothing there should keep raising its hand.
+  const isPaused = check.project?.deletedAt != null;
+  const dormant = isDone || isPaused;
 
   return {
     id: check.id,
@@ -573,12 +580,13 @@ function toCheckSummary(check: CheckRow, now = new Date()): MaintenanceCheckSumm
     dueAt: check.dueAt.toISOString(),
     intervalDays: check.intervalDays,
     lastCompletedAt: check.lastCompletedAt?.toISOString() ?? null,
-    daysOverdue: isDone ? 0 : Math.max(0, -daysUntilDue),
+    daysOverdue: dormant ? 0 : Math.max(0, -daysUntilDue),
     daysUntilDue,
-    isOverdue: !isDone && daysUntilDue < 0,
-    isDueSoon: !isDone && daysUntilDue >= 0 && daysUntilDue <= DUE_SOON_DAYS,
+    isOverdue: !dormant && daysUntilDue < 0,
+    isDueSoon: !dormant && daysUntilDue >= 0 && daysUntilDue <= DUE_SOON_DAYS,
     isRecurring,
     isDone,
+    isPaused,
   };
 }
 

@@ -52,6 +52,12 @@ export interface MaintenanceCheckSummary {
   /** Has an interval, so completing it schedules the next one. */
   isRecurring: boolean;
   /**
+   * Its project has been archived. Still listed, because the history is
+   * worth keeping, but it is nobody's job any more — so it does not count
+   * as overdue and will not be chased by the nightly sweep.
+   */
+  isPaused: boolean;
+  /**
    * A one-off that has been done. It is finished, not due again — parking it
    * a year out would bring back something nobody has to do twice.
    */

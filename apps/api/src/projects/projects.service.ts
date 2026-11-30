@@ -269,10 +269,12 @@ export class ProjectsService {
       where: { projectId: id, deletedAt: null, periodEnd: { gte: new Date() } },
     });
     if (live > 0) {
+      // `live` counts anything whose period has not ended, which includes
+      // next year's renewal. Calling that "running" was wrong.
       throw new ConflictException(
         `${project.code} has ${live} maintenance contract${
           live === 1 ? '' : 's'
-        } still running. End or archive ${live === 1 ? 'it' : 'them'} first.`,
+        } still live or upcoming. Remove ${live === 1 ? 'it' : 'them'} first.`,
       );
     }
 
