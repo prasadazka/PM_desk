@@ -1,4 +1,5 @@
 import type {
+  ProjectBudgetSummary,
   MilestoneStatus,
   MilestoneSummary,
   ProjectDetail,
@@ -50,6 +51,12 @@ export function ProjectDetailPage() {
   const projectQuery = useQuery({
     queryKey: ['project', id],
     queryFn: () => api<ProjectDetail>(`/projects/${id}`),
+  });
+
+  const budgetQuery = useQuery({
+    queryKey: ['budget-summary', id],
+    queryFn: () => api<ProjectBudgetSummary[]>(`/budget/summary?projectId=${id}`),
+    enabled: can('budget.view'),
   });
 
   const ticketsQuery = useQuery({
@@ -307,6 +314,23 @@ export function ProjectDetailPage() {
                   label="Budget"
                   value={formatMinor(project.budgetAllocatedMinor, project.currency)}
                 />
+                {/* Spend is only shown to those who may see it. */}
+                {budgetQuery.data?.[0] ? (
+                  <Fact
+                    label={
+                      (budgetQuery.data[0].varianceMinor ?? 0) < 0 ? 'Over by' : 'Spent'
+                    }
+                    value={formatMinor(
+                      (budgetQuery.data[0].varianceMinor ?? 0) < 0
+                        ? Math.abs(budgetQuery.data[0].varianceMinor ?? 0)
+                        : budgetQuery.data[0].spentMinor,
+                      project.currency,
+                    )}
+                    tone={
+                      (budgetQuery.data[0].varianceMinor ?? 0) < 0 ? 'warn' : undefined
+                    }
+                  />
+                ) : null}
               </dl>
             </section>
 

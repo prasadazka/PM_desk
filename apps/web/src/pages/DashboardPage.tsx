@@ -139,8 +139,18 @@ export function DashboardPage() {
                 'Tickets, including client requests'
               )}
             </li>
+            <li className="flex items-center gap-2.5">
+              <Tick done />
+              {can('budget.view') ? (
+                <Link to="/budget" className="font-semibold text-accent">
+                  Budget, costs and invoices
+                </Link>
+              ) : (
+                'Budget, costs and invoices'
+              )}
+            </li>
             <li className="flex items-center gap-2.5 text-muted">
-              <Tick /> Budget, notes, links and files
+              <Tick /> Notes, links and files
             </li>
             <li className="flex items-center gap-2.5">
               <Tick done />

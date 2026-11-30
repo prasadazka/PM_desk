@@ -53,6 +53,7 @@ model User {
   projectRoles    ProjectMember[]
   ownedMilestones Milestone[]     @relation("MilestoneOwner")
   raisedTickets   Ticket[]        @relation("TicketRaisedBy")
+  recordedCosts   CostEntry[]     @relation("CostRecordedBy")
   assignedTickets Ticket[]        @relation("TicketAssignee")
 
   @@index([role])
@@ -232,6 +233,8 @@ model Project {
   tickets    Ticket[]
   contracts  MaintenanceContract[]
   checks     MaintenanceCheck[]
+  costs      CostEntry[]
+  invoices   Invoice[]
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -277,7 +280,8 @@ model Milestone {
   completedAt DateTime?
   sortOrder   Int       @default(0)
 
-  tickets Ticket[]
+  tickets  Ticket[]
+  invoices Invoice[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -455,5 +459,81 @@ model MaintenanceCheck {
 
   @@index([projectId])
   @@index([dueAt])
+  @@index([deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Budget: what goes out, and what comes in
+// ---------------------------------------------------------------------------
+
+/// Money spent against a project: people, subscriptions, vendors, hosting.
+/// Entered by hand — there are no timesheets here, by design.
+model CostEntry {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// MANPOWER / SUBSCRIPTION / VENDOR / HOSTING / TRAVEL / OTHER.
+  category    String  @default("OTHER")
+  description String
+  vendor      String?
+
+  /// Paise. Never a float, anywhere in this codebase.
+  amountMinor Int
+  currency    String @default("INR")
+
+  incurredOn DateTime
+
+  recordedById String?
+  recordedBy   User?   @relation("CostRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([incurredOn])
+  @@index([deletedAt])
+}
+
+/// Money billed to the client. Often tied to a milestone, which is how a
+/// payment schedule is expressed here rather than as a separate model.
+model Invoice {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// Sequential across the business, because that is how accounting expects
+  /// to read them. Never reused, even after cancelling.
+  number String @unique
+
+  title String
+
+  /// Net and tax kept apart so a GST figure does not have to be re-derived.
+  amountMinor Int
+  taxMinor    Int    @default(0)
+  currency    String @default("INR")
+
+  /// DRAFT / RAISED / PAID / CANCELLED. "Overdue" is derived from dueOn
+  /// rather than stored, so it cannot sit stale.
+  status String @default("DRAFT")
+
+  issuedOn DateTime?
+  dueOn    DateTime?
+  paidOn   DateTime?
+
+  /// The deadline this payment hangs off, when there is one.
+  milestoneId String?
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  notes String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([status])
+  @@index([dueOn])
   @@index([deletedAt])
 }

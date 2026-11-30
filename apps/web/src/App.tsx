@@ -9,6 +9,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { ProjectFormPage } from './pages/ProjectFormPage';
+import { BudgetPage } from './pages/BudgetPage';
 import { MaintenancePage } from './pages/MaintenancePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { TicketsPage } from './pages/TicketsPage';
@@ -131,6 +132,14 @@ export default function App() {
           element={
             <Guard capability="ticket.read">
               <TicketsPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="/budget"
+          element={
+            <Guard capability="budget.view">
+              <BudgetPage />
             </Guard>
           }
         />

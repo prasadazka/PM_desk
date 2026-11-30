@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AuthModule } from './auth/auth.module';
+import { BudgetModule } from './budget/budget.module';
 import { ClientsModule } from './clients/clients.module';
 import { CapabilityGuard } from './common/capability.guard';
 import { CommonModule } from './common/common.module';
@@ -35,6 +36,7 @@ import { UsersModule } from './users/users.module';
     TagsModule,
     TicketsModule,
     MaintenanceModule,
+    BudgetModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

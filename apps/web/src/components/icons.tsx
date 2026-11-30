@@ -69,6 +69,12 @@ export const WrenchIcon = (p: IconProps) => (
   </svg>
 );
 
+export const RupeeIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 4h10M7 9h10M15.5 4c0 4-3 5-6 5l7 11" />
+  </svg>
+);
+
 export const PlusIcon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M12 5v14M5 12h14" />
