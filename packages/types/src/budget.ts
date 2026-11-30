@@ -76,6 +76,8 @@ export interface InvoiceSummary {
   dueOn: string | null;
   paidOn: string | null;
   milestone: { id: string; title: string } | null;
+  /** Set when this invoice bills maintenance overage. */
+  contractId: string | null;
   notes: string | null;
   createdAt: string;
 }
@@ -90,8 +92,13 @@ export interface ProjectBudgetSummary {
 
   allocatedMinor: number | null;
   spentMinor: number;
-  /** Everything billed that has not been cancelled. */
+  /**
+   * Raised and paid only. A draft has not gone to the client, so counting
+   * it as invoiced overstates what has actually been billed.
+   */
   invoicedMinor: number;
+  /** Sitting in draft, not yet sent. */
+  draftedMinor: number;
   receivedMinor: number;
   /** Raised, unpaid, past due. */
   overdueMinor: number;
@@ -107,6 +114,12 @@ export interface ProjectBudgetSummary {
    * invoiced yet — the one number that connects the two modules.
    */
   unbilledOverageMinor: number;
+  /**
+   * The contract that overage belongs to, so an invoice raised for it can be
+   * tagged and counted against that contract rather than against every
+   * invoice on the project.
+   */
+  contractIdForOverage: string | null;
 
   costCount: number;
   invoiceCount: number;
@@ -146,4 +159,13 @@ export function rupeesToMinor(rupees: string | number): number {
 export function minorToRupees(minor: number | null): string {
   if (minor === null) return '';
   return String(minor / 100);
+}
+
+/**
+ * True when the amount has paise. Used to decide whether to show them:
+ * rounding ₹56,000.50 to ₹56,001 made a spend and a remainder add up to
+ * one rupee more than the budget.
+ */
+export function hasPaise(minor: number): boolean {
+  return minor % 100 !== 0;
 }

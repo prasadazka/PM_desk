@@ -135,6 +135,11 @@ export class CreateInvoiceDto {
   @IsString()
   milestoneId?: string | null;
 
+  /** Set when the invoice bills maintenance overage on that contract. */
+  @IsOptional()
+  @IsString()
+  contractId?: string | null;
+
   @IsOptional()
   @IsString()
   @MaxLength(2000)

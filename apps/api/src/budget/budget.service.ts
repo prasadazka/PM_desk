@@ -94,11 +94,18 @@ export class BudgetService {
         costs: { where: { deletedAt: null }, select: { amountMinor: true } },
         invoices: {
           where: { deletedAt: null },
-          select: { amountMinor: true, taxMinor: true, status: true, dueOn: true },
+          select: {
+            amountMinor: true,
+            taxMinor: true,
+            status: true,
+            dueOn: true,
+            contractId: true,
+          },
         },
         contracts: {
           where: { deletedAt: null },
           select: {
+            id: true,
             periodStart: true,
             periodEnd: true,
             bundledMinutes: true,
@@ -118,7 +125,13 @@ export class BudgetService {
         const spentMinor = project.costs.reduce((total, c) => total + c.amountMinor, 0);
 
         const live = project.invoices.filter((i) => i.status !== 'CANCELLED');
-        const invoicedMinor = live.reduce((t, i) => t + i.amountMinor + i.taxMinor, 0);
+        // Only what has actually gone to the client counts as invoiced.
+        const invoicedMinor = live
+          .filter((i) => i.status === 'RAISED' || i.status === 'PAID')
+          .reduce((t, i) => t + i.amountMinor + i.taxMinor, 0);
+        const draftedMinor = live
+          .filter((i) => i.status === 'DRAFT')
+          .reduce((t, i) => t + i.amountMinor + i.taxMinor, 0);
         const receivedMinor = live
           .filter((i) => i.status === 'PAID')
           .reduce((t, i) => t + i.amountMinor + i.taxMinor, 0);
@@ -137,6 +150,7 @@ export class BudgetService {
           allocatedMinor,
           spentMinor,
           invoicedMinor,
+          draftedMinor,
           receivedMinor,
           overdueMinor,
           varianceMinor: allocatedMinor === null ? null : allocatedMinor - spentMinor,
@@ -146,6 +160,9 @@ export class BudgetService {
               : null,
           state: deriveBudgetState(allocatedMinor, spentMinor),
           unbilledOverageMinor: this.unbilledOverage(project, now),
+          contractIdForOverage:
+            project.contracts.find((c) => c.periodStart <= now && c.periodEnd >= now)?.id ??
+            null,
           costCount: project.costs.length,
           invoiceCount: project.invoices.length,
         } satisfies ProjectBudgetSummary;
@@ -183,6 +200,7 @@ export class BudgetService {
     request: Request,
   ): Promise<CostEntrySummary> {
     const project = await this.loadProject(dto.projectId, actor);
+    this.assertNotFuture(dto.incurredOn);
 
     const cost = await this.prisma.costEntry.create({
       data: {
@@ -218,6 +236,7 @@ export class BudgetService {
     request: Request,
   ): Promise<CostEntrySummary> {
     await this.loadCost(id, actor);
+    if (dto.incurredOn) this.assertNotFuture(dto.incurredOn);
 
     const cost = await this.prisma.costEntry.update({
       where: { id },
@@ -314,6 +333,7 @@ export class BudgetService {
         issuedOn: dto.issuedOn ? new Date(dto.issuedOn) : null,
         dueOn: dto.dueOn ? new Date(dto.dueOn) : null,
         milestoneId: dto.milestoneId || null,
+        contractId: dto.contractId || null,
         notes: dto.notes?.trim() || null,
       },
       ...invoiceShape,
@@ -432,6 +452,22 @@ export class BudgetService {
 
   // --- internals ---------------------------------------------------------
 
+  /**
+   * The field is `incurredOn`: it records money already spent. Money
+   * promised but not yet spent is a commitment, which is a different
+   * thing and not modelled here.
+   */
+  private assertNotFuture(date: string): void {
+    const when = new Date(date);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    if (when > endOfToday) {
+      throw new BadRequestException(
+        'A cost cannot be incurred in the future. Record it once it has been spent.',
+      );
+    }
+  }
+
   private projectScope(actor: RequestUser): Prisma.ProjectWhereInput {
     if (actor.capabilities.includes('project.read.all')) return {};
     return { OR: [{ managerId: actor.id }, { members: { some: { userId: actor.id } } }] };
@@ -494,13 +530,20 @@ export class BudgetService {
   private unbilledOverage(
     project: {
       contracts: {
+        id: string;
         periodStart: Date;
         periodEnd: Date;
         bundledMinutes: number;
         overageRateMinor: number | null;
       }[];
       tickets: { minutesSpent: number; reportedAt: Date }[];
-      invoices: { amountMinor: number; taxMinor: number; status: string; dueOn: Date | null }[];
+      invoices: {
+        amountMinor: number;
+        taxMinor: number;
+        status: string;
+        dueOn: Date | null;
+        contractId: string | null;
+      }[];
     },
     now: Date,
   ): number {
@@ -517,8 +560,14 @@ export class BudgetService {
     const worth = overageValue(overage, current.overageRateMinor) ?? 0;
     if (worth === 0) return 0;
 
+    /**
+     * Only invoices raised against this contract count against it, and a
+     * cancelled one does not count at all — cancelling leaves the money
+     * unbilled again. Subtracting every invoice on the project, as this
+     * first did, hid the prompt the moment anything else was billed.
+     */
     const billed = project.invoices
-      .filter((i) => i.status !== 'CANCELLED')
+      .filter((i) => i.contractId === current.id && i.status !== 'CANCELLED')
       .reduce((total, i) => total + i.amountMinor + i.taxMinor, 0);
 
     return Math.max(0, worth - billed);
@@ -585,6 +634,7 @@ function toInvoice(invoice: InvoiceRow, now = new Date()): InvoiceSummary {
     dueOn: invoice.dueOn?.toISOString() ?? null,
     paidOn: invoice.paidOn?.toISOString() ?? null,
     milestone: invoice.milestone,
+    contractId: invoice.contractId,
     notes: invoice.notes,
     createdAt: invoice.createdAt.toISOString(),
   };

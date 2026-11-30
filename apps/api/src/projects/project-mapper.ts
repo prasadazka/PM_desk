@@ -38,6 +38,10 @@ export const projectShape = {
       include: { owner: { select: { id: true, name: true } } },
       orderBy: [{ dueDate: 'asc' }, { sortOrder: 'asc' }],
     },
+    invoices: {
+      where: { deletedAt: null, status: 'RAISED' },
+      select: { amountMinor: true, taxMinor: true },
+    },
     // One selection feeds two numbers: how many are open, and how much
     // billable time falls inside the current maintenance period.
     tickets: {
@@ -113,6 +117,7 @@ type ProjectRow = {
     minutesSpent: number;
     reportedAt: Date;
   }[];
+  invoices: { amountMinor: number; taxMinor: number }[];
   contracts: {
     id: string;
     label: string;
@@ -212,6 +217,10 @@ export function toProjectSummary(row: ProjectRow, now = new Date()): ProjectSumm
       .length,
     maintenance: maintenanceFor(row, now),
     liveContractCount: row.contracts.filter((c) => c.periodEnd >= now).length,
+    outstandingInvoiceMinor: row.invoices.reduce(
+      (total, i) => total + i.amountMinor + i.taxMinor,
+      0,
+    ),
     nextMilestone: next
       ? {
           id: next.id,

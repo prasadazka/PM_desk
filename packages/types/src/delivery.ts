@@ -165,6 +165,12 @@ export interface ProjectSummary {
   } | null;
   /** Contracts still running, which archiving has to warn about too. */
   liveContractCount: number;
+  /**
+   * Raised and unpaid, in paise. Null for anyone without `budget.view` —
+   * the figure is withheld rather than zeroed, so nobody reads a blank as
+   * "nothing outstanding".
+   */
+  outstandingInvoiceMinor: number | null;
   /** The soonest unfinished milestone, which is what a manager scans for. */
   nextMilestone: { id: string; title: string; dueDate: string; daysOverdue: number } | null;
   budgetAllocatedMinor: number | null;
@@ -290,15 +296,22 @@ export function deriveProgress(
   return Math.round((done / milestones.length) * 100);
 }
 
-/** Paise to a readable amount. Money is never a float in this codebase. */
+/**
+ * Paise to a readable amount.
+ *
+ * Paise are shown only when the amount has them. Rounding everything to
+ * whole rupees made a spend of ₹56,000.50 and a remainder of ₹44,000 add
+ * up to one rupee more than the ₹1,00,000 budget they came from.
+ */
 export function formatMinor(minor: number | null, currency = 'INR'): string {
   if (minor === null) return '—';
-  const major = minor / 100;
+  const fraction = minor % 100 === 0 ? 0 : 2;
   return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
     style: 'currency',
     currency,
-    maximumFractionDigits: 0,
-  }).format(major);
+    minimumFractionDigits: fraction,
+    maximumFractionDigits: fraction,
+  }).format(minor / 100);
 }
 
 export function isProjectType(value: unknown): value is ProjectType {

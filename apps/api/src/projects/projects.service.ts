@@ -74,13 +74,13 @@ export class ProjectsService {
     const now = new Date();
 
     return projects
-      .map((project) => toProjectSummary(project, now))
+      .map((project) => this.withMoneyVisibility(toProjectSummary(project, now), actor))
       .sort(byUrgency);
   }
 
   async findOne(id: string, actor: RequestUser): Promise<ProjectDetail> {
     const project = await this.loadVisible(id, actor);
-    return toProjectDetail(project);
+    return this.withMoneyVisibility(toProjectDetail(project), actor);
   }
 
   /** What `nextCode()` would hand out right now, for the create form's hint. */
@@ -409,6 +409,16 @@ export class ProjectsService {
    * portfolio; otherwise it is only what they manage or work on. The query is
    * scoped here — the UI never does the filtering.
    */
+  /**
+   * Money is withheld from anyone without `budget.view`, server-side.
+   * The allocated figure used to come back for everyone and show on the
+   * project page, which made the rest of the hiding pointless.
+   */
+  private withMoneyVisibility<T extends ProjectSummary>(project: T, actor: RequestUser): T {
+    if (actor.capabilities.includes('budget.view')) return project;
+    return { ...project, budgetAllocatedMinor: null, outstandingInvoiceMinor: null };
+  }
+
   private visibilityFilter(actor: RequestUser): Prisma.ProjectWhereInput {
     if (actor.capabilities.includes('project.read.all')) return {};
     return this.ownFilter(actor);

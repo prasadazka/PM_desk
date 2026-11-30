@@ -53,6 +53,12 @@ export function BudgetPage() {
   const [addingCost, setAddingCost] = useState(false);
   const [addingInvoice, setAddingInvoice] = useState(false);
   const [removingCost, setRemovingCost] = useState<CostEntrySummary | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<InvoiceSummary | null>(null);
+  const [raising, setRaising] = useState<InvoiceSummary | null>(null);
+  const [paying, setPaying] = useState<InvoiceSummary | null>(null);
+  const [cancelling, setCancelling] = useState<InvoiceSummary | null>(null);
+  const [removingInvoice, setRemovingInvoice] = useState<InvoiceSummary | null>(null);
+  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
 
   const bucket = params.get('bucket') ?? 'open';
 
@@ -78,10 +84,45 @@ export function BudgetPage() {
   };
 
   const advance = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: InvoiceStatus }) =>
-      api<InvoiceSummary>(`/budget/invoices/${id}`, { method: 'PATCH', body: { status } }),
-    onSuccess: refresh,
-    onError: (cause) => setError(describe(cause)),
+    mutationFn: ({
+      id,
+      status,
+      when,
+    }: {
+      id: string;
+      status: InvoiceStatus;
+      when?: string;
+    }) =>
+      api<InvoiceSummary>(`/budget/invoices/${id}`, {
+        method: 'PATCH',
+        // The payment date is the caller's, not today's — money often
+        // arrives before anyone gets round to recording it.
+        body: { status, ...(when ? { paidOn: when } : {}) },
+      }),
+    onSuccess: () => {
+      setRaising(null);
+      setPaying(null);
+      setCancelling(null);
+      refresh();
+    },
+    onError: (cause) => {
+      setRaising(null);
+      setPaying(null);
+      setCancelling(null);
+      setError(describe(cause));
+    },
+  });
+
+  const removeInvoice = useMutation({
+    mutationFn: (id: string) => api<void>(`/budget/invoices/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setRemovingInvoice(null);
+      refresh();
+    },
+    onError: (cause) => {
+      setRemovingInvoice(null);
+      setError(describe(cause));
+    },
   });
 
   const removeCost = useMutation({
@@ -189,7 +230,10 @@ export function BudgetPage() {
               ) : null}
 
               <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-hairline pt-3">
-                <Figure label="Invoiced" value={formatMinor(row.invoicedMinor, row.currency)} />
+                <Figure
+                  label="Invoiced"
+                  value={formatMinor(row.invoicedMinor, row.currency)}
+                />
                 <Figure label="Received" value={formatMinor(row.receivedMinor, row.currency)} />
                 <Figure
                   label={row.varianceMinor !== null && row.varianceMinor < 0 ? 'Over by' : 'Left'}
@@ -203,6 +247,13 @@ export function BudgetPage() {
               </dl>
 
               {/* The one line that ties maintenance to money. */}
+              {row.draftedMinor > 0 ? (
+                <p className="mt-2 text-[11px] font-medium text-muted">
+                  {formatMinor(row.draftedMinor, row.currency)} still in draft, not yet
+                  sent.
+                </p>
+              ) : null}
+
               {row.unbilledOverageMinor > 0 ? (
                 <p className="mt-2.5 text-[11px] font-semibold text-warn-ink">
                   {formatMinor(row.unbilledOverageMinor, row.currency)} of maintenance
@@ -279,32 +330,52 @@ export function BudgetPage() {
                   {can('invoice.manage') && invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' ? (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {invoice.status === 'DRAFT' ? (
-                        <button
-                          type="button"
-                          disabled={advance.isPending}
-                          onClick={() => advance.mutate({ id: invoice.id, status: 'RAISED' })}
-                          className="btn-secondary h-9 px-2.5 text-xs"
-                        >
-                          Mark raised
-                        </button>
+                        <>
+                          {/* A draft is still ours to correct, so it can be
+                              edited or thrown away without burning a number. */}
+                          <button
+                            type="button"
+                            onClick={() => setEditingInvoice(invoice)}
+                            className="btn-secondary h-9 px-2.5 text-xs"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRaising(invoice)}
+                            className="btn-secondary h-9 px-2.5 text-xs"
+                          >
+                            Mark raised
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRemovingInvoice(invoice)}
+                            className="btn-danger h-9 px-2.5 text-xs"
+                          >
+                            Delete
+                          </button>
+                        </>
                       ) : (
-                        <button
-                          type="button"
-                          disabled={advance.isPending}
-                          onClick={() => advance.mutate({ id: invoice.id, status: 'PAID' })}
-                          className="btn-secondary h-9 px-2.5 text-xs"
-                        >
-                          Mark paid
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaidOn(new Date().toISOString().slice(0, 10));
+                              setPaying(invoice);
+                            }}
+                            className="btn-secondary h-9 px-2.5 text-xs"
+                          >
+                            Mark paid
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelling(invoice)}
+                            className="btn-danger h-9 px-2.5 text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </>
                       )}
-                      <button
-                        type="button"
-                        disabled={advance.isPending}
-                        onClick={() => advance.mutate({ id: invoice.id, status: 'CANCELLED' })}
-                        className="btn-danger h-9 px-2.5 text-xs"
-                      >
-                        Cancel
-                      </button>
                     </div>
                   ) : null}
                 </li>
@@ -390,6 +461,88 @@ export function BudgetPage() {
         busy={removeCost.isPending}
         onConfirm={() => removingCost && removeCost.mutate(removingCost.id)}
         onCancel={() => setRemovingCost(null)}
+      />
+
+      <ConfirmDialog
+        open={raising !== null}
+        title={`Raise ${raising?.number ?? 'this invoice'}?`}
+        description={
+          raising?.dueOn && new Date(raising.dueOn) < new Date()
+            ? `Its due date, ${formatDay(raising.dueOn)}, has already passed, so it will show as overdue straight away. Edit the draft first if that is not what you want. Once raised, the amount is fixed.`
+            : 'Once raised, the amount can no longer be changed — it is what the client has been told.'
+        }
+        confirmLabel="Mark raised"
+        busy={advance.isPending}
+        onConfirm={() => raising && advance.mutate({ id: raising.id, status: 'RAISED' })}
+        onCancel={() => setRaising(null)}
+      />
+
+      <ConfirmDialog
+        open={cancelling !== null}
+        title={`Cancel ${cancelling?.number ?? 'this invoice'}?`}
+        description="It stops counting towards what has been billed, and cannot be reopened. The number is not reused."
+        confirmLabel="Cancel invoice"
+        busy={advance.isPending}
+        onConfirm={() => cancelling && advance.mutate({ id: cancelling.id, status: 'CANCELLED' })}
+        onCancel={() => setCancelling(null)}
+      />
+
+      <ConfirmDialog
+        open={removingInvoice !== null}
+        title={`Delete ${removingInvoice?.number ?? 'this draft'}?`}
+        description="It has not been sent, so the draft can go. Its number is not reused."
+        confirmLabel="Delete draft"
+        busy={removeInvoice.isPending}
+        onConfirm={() => removingInvoice && removeInvoice.mutate(removingInvoice.id)}
+        onCancel={() => setRemovingInvoice(null)}
+      />
+
+      {/* Marking paid asks when, because money rarely arrives on the day
+          somebody gets round to recording it. */}
+      <Sheet
+        open={paying !== null}
+        onClose={() => setPaying(null)}
+        title={`Mark ${paying?.number ?? 'invoice'} paid`}
+        description={paying ? `${formatMinor(paying.totalMinor, paying.currency)} from ${paying.client.name}` : undefined}
+        footer={
+          <button
+            type="button"
+            disabled={advance.isPending || !paidOn}
+            onClick={() => paying && advance.mutate({ id: paying.id, status: 'PAID', when: paidOn })}
+            className="btn-primary w-full"
+          >
+            {advance.isPending ? <Spinner /> : null}
+            {advance.isPending ? 'Saving' : 'Mark paid'}
+          </button>
+        }
+      >
+        <div>
+          <label htmlFor="pay-date" className="label label-required">
+            Payment received on
+          </label>
+          <input
+            id="pay-date"
+            type="date"
+            value={paidOn}
+            onChange={(event) => setPaidOn(event.target.value)}
+            className="input mt-1.5"
+            aria-describedby="pay-date-hint"
+          />
+          <p id="pay-date-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            Part payments are not recorded separately — this marks the whole
+            invoice settled.
+          </p>
+        </div>
+      </Sheet>
+
+      <InvoiceSheet
+        open={editingInvoice !== null}
+        invoice={editingInvoice}
+        onClose={() => setEditingInvoice(null)}
+        onSaved={() => {
+          setEditingInvoice(null);
+          refresh();
+        }}
       />
 
       <CostSheet open={addingCost} onClose={() => setAddingCost(false)} onSaved={() => { setAddingCost(false); refresh(); }} />
@@ -607,13 +760,17 @@ function CostSheet({
 
 function InvoiceSheet({
   open,
+  invoice,
   onClose,
   onSaved,
 }: {
   open: boolean;
+  /** Given, the sheet edits that draft instead of creating one. */
+  invoice?: InvoiceSummary | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const isEdit = Boolean(invoice);
   const [projectId, setProjectId] = useState('');
   const [title, setTitle] = useState('');
   const [rupees, setRupees] = useState('');
@@ -621,6 +778,8 @@ function InvoiceSheet({
   const [dueOn, setDueOn] = useState('');
   const [milestoneId, setMilestoneId] = useState('');
   const [notes, setNotes] = useState('');
+  /** Set when the amount came from the overage prompt. */
+  const [contractId, setContractId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const projects = useQuery({
@@ -645,29 +804,36 @@ function InvoiceSheet({
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setProjectId('');
-    setTitle('');
-    setRupees('');
-    setTaxRupees('');
-    setDueOn('');
-    setMilestoneId('');
-    setNotes('');
-  }, [open]);
+    setProjectId(invoice?.project.id ?? '');
+    setTitle(invoice?.title ?? '');
+    setRupees(invoice ? minorToRupees(invoice.amountMinor) : '');
+    setTaxRupees(invoice && invoice.taxMinor > 0 ? minorToRupees(invoice.taxMinor) : '');
+    setDueOn(invoice?.dueOn ? invoice.dueOn.slice(0, 10) : '');
+    setMilestoneId(invoice?.milestone?.id ?? '');
+    setNotes(invoice?.notes ?? '');
+    setContractId(invoice?.contractId ?? null);
+  }, [open, invoice]);
 
   const save = useMutation({
-    mutationFn: () =>
-      api<InvoiceSummary>('/budget/invoices', {
-        method: 'POST',
-        body: {
-          projectId,
-          title: title.trim(),
-          amountMinor: rupeesToMinor(rupees),
-          taxMinor: taxRupees.trim() ? rupeesToMinor(taxRupees) : 0,
-          dueOn: dueOn || undefined,
-          milestoneId: milestoneId || null,
-          notes: notes.trim() || undefined,
-        },
-      }),
+    mutationFn: () => {
+      const body = {
+        title: title.trim(),
+        amountMinor: rupeesToMinor(rupees),
+        taxMinor: taxRupees.trim() ? rupeesToMinor(taxRupees) : 0,
+        dueOn: dueOn || null,
+        milestoneId: milestoneId || null,
+        notes: notes.trim() || undefined,
+      };
+      return isEdit
+        ? api<InvoiceSummary>(`/budget/invoices/${invoice!.id}`, {
+            method: 'PATCH',
+            body,
+          })
+        : api<InvoiceSummary>('/budget/invoices', {
+            method: 'POST',
+            body: { ...body, projectId, contractId, dueOn: dueOn || undefined },
+          });
+    },
     onSuccess: onSaved,
     onError: (cause) => setError(describe(cause)),
   });
@@ -682,7 +848,7 @@ function InvoiceSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Draft an invoice"
+      title={isEdit ? `Edit ${invoice?.number ?? 'draft'}` : 'Draft an invoice'}
       description="It starts as a draft. Amounts can only be changed before it is raised."
       footer={
         <div>
@@ -698,7 +864,7 @@ function InvoiceSheet({
             className="btn-primary w-full"
           >
             {save.isPending ? <Spinner /> : null}
-            {save.isPending ? 'Saving' : 'Create draft'}
+            {save.isPending ? 'Saving' : isEdit ? 'Save draft' : 'Create draft'}
           </button>
         </div>
       }
@@ -729,6 +895,7 @@ function InvoiceSheet({
               setMilestoneId('');
             }}
             className="input mt-1.5"
+            disabled={isEdit}
           >
             <option value="">Choose a project…</option>
             {(projects.data ?? []).map((option) => (
@@ -749,6 +916,9 @@ function InvoiceSheet({
               onClick={() => {
                 setRupees(minorToRupees(overage));
                 if (!title.trim()) setTitle('Maintenance overage');
+                // Recorded so this invoice, and only this one, counts
+                // against the contract's unbilled overage.
+                setContractId(summary.data?.[0]?.contractIdForOverage ?? null);
               }}
               className="font-semibold underline"
             >

@@ -422,6 +422,8 @@ model MaintenanceContract {
 
   notes String?
 
+  invoices Invoice[]
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -525,6 +527,12 @@ model Invoice {
   /// The deadline this payment hangs off, when there is one.
   milestoneId String?
   milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  /// Set when this invoice bills maintenance overage. Without it, working
+  /// out what overage is still unbilled means subtracting every invoice on
+  /// the project, which is wrong the moment one of them is for anything else.
+  contractId String?
+  contract   MaintenanceContract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
 
   notes String?
 
