@@ -65,6 +65,11 @@ const ALLOWED_TRANSITIONS: Record<InvoiceStatus, InvoiceStatus[]> = {
   CANCELLED: [],
 };
 
+const COST_NOT_FUTURE =
+  'A cost cannot be incurred in the future. Record it once it has been spent.';
+const PAYMENT_NOT_FUTURE =
+  'A payment cannot arrive in the future. Record it once the money is in.';
+
 @Injectable()
 export class BudgetService {
   constructor(
@@ -80,8 +85,10 @@ export class BudgetService {
   ): Promise<ProjectBudgetSummary[]> {
     const projects = await this.prisma.project.findMany({
       where: {
-        deletedAt: null,
-        ...(projectId ? { id: projectId } : {}),
+        // Asked for one project, it comes back even if archived — its figures
+        // are part of the record. The portfolio rollup stays live-only, so
+        // finished work does not sit in the running totals.
+        ...(projectId ? { id: projectId } : { deletedAt: null }),
         ...this.projectScope(actor),
       },
       select: {
@@ -200,7 +207,7 @@ export class BudgetService {
     request: Request,
   ): Promise<CostEntrySummary> {
     const project = await this.loadProject(dto.projectId, actor);
-    this.assertNotFuture(dto.incurredOn);
+    this.assertNotFuture(dto.incurredOn, COST_NOT_FUTURE);
 
     const cost = await this.prisma.costEntry.create({
       data: {
@@ -236,7 +243,7 @@ export class BudgetService {
     request: Request,
   ): Promise<CostEntrySummary> {
     await this.loadCost(id, actor);
-    if (dto.incurredOn) this.assertNotFuture(dto.incurredOn);
+    if (dto.incurredOn) this.assertNotFuture(dto.incurredOn, COST_NOT_FUTURE);
 
     const cost = await this.prisma.costEntry.update({
       where: { id },
@@ -362,6 +369,13 @@ export class BudgetService {
     const from = safeStatus(existing.status);
     const to = dto.status ?? from;
 
+    /**
+     * A payment is recorded, not scheduled. Costs have refused future dates
+     * from the start; money arriving did not, so an invoice could be marked
+     * paid on a day that has not happened.
+     */
+    if (dto.paidOn) this.assertNotFuture(dto.paidOn, PAYMENT_NOT_FUTURE);
+
     if (to !== from && !ALLOWED_TRANSITIONS[from].includes(to)) {
       throw new ForbiddenException(
         `An invoice cannot go from ${from.toLowerCase()} to ${to.toLowerCase()}.` +
@@ -453,19 +467,15 @@ export class BudgetService {
   // --- internals ---------------------------------------------------------
 
   /**
-   * The field is `incurredOn`: it records money already spent. Money
-   * promised but not yet spent is a commitment, which is a different
-   * thing and not modelled here.
+   * Every date here records something that has already happened — money
+   * spent, money received. Money promised but not yet moved is a commitment,
+   * which is a different thing and not modelled here.
    */
-  private assertNotFuture(date: string): void {
+  private assertNotFuture(date: string, message: string): void {
     const when = new Date(date);
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
-    if (when > endOfToday) {
-      throw new BadRequestException(
-        'A cost cannot be incurred in the future. Record it once it has been spent.',
-      );
-    }
+    if (when > endOfToday) throw new BadRequestException(message);
   }
 
   private projectScope(actor: RequestUser): Prisma.ProjectWhereInput {
@@ -473,12 +483,22 @@ export class BudgetService {
     return { OR: [{ managerId: actor.id }, { members: { some: { userId: actor.id } } }] };
   }
 
+  /**
+   * Only writers use this. An archived project's figures stay readable
+   * through the summary, but nothing new is recorded against it — and it
+   * says so rather than claiming the project is missing.
+   */
   private async loadProject(projectId: string, actor: RequestUser) {
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, deletedAt: null, ...this.projectScope(actor) },
-      select: { id: true, code: true, currency: true },
+      where: { id: projectId, ...this.projectScope(actor) },
+      select: { id: true, code: true, currency: true, deletedAt: true },
     });
     if (!project) throw new NotFoundException('That project does not exist.');
+    if (project.deletedAt) {
+      throw new ForbiddenException(
+        'That project is archived, so nothing further can be billed to it.',
+      );
+    }
     return project;
   }
 
@@ -568,7 +588,10 @@ export class BudgetService {
      */
     const billed = project.invoices
       .filter((i) => i.contractId === current.id && i.status !== 'CANCELLED')
-      .reduce((total, i) => total + i.amountMinor + i.taxMinor, 0);
+      // The overage is worth minutes times a rate, which is a figure before
+      // tax. Counting the tax too made each invoice look as though it had
+      // covered more of the work than it had.
+      .reduce((total, i) => total + i.amountMinor, 0);
 
     return Math.max(0, worth - billed);
   }

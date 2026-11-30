@@ -28,7 +28,14 @@ import { LockIcon, PlusIcon } from './icons';
  * because they share a project and a set of permissions, and because on a
  * phone they read as one column rather than three panes.
  */
-export function ProjectWorkspace({ projectId }: { projectId: string }) {
+export function ProjectWorkspace({
+  projectId,
+  /** Set on an archived project: everything reads, nothing writes. */
+  readOnly = false,
+}: {
+  projectId: string;
+  readOnly?: boolean;
+}) {
   const [tab, setTab] = useState<'notes' | 'links' | 'files'>('notes');
   const { can } = useAuth();
 
@@ -87,9 +94,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         role="tabpanel"
         aria-labelledby={`workspace-tab-${tab}`}
       >
-        {tab === 'notes' ? <Notes projectId={projectId} /> : null}
-        {tab === 'links' ? <Links projectId={projectId} /> : null}
-        {tab === 'files' ? <Files projectId={projectId} /> : null}
+        {tab === 'notes' ? <Notes projectId={projectId} readOnly={readOnly} /> : null}
+        {tab === 'links' ? <Links projectId={projectId} readOnly={readOnly} /> : null}
+        {tab === 'files' ? <Files projectId={projectId} readOnly={readOnly} /> : null}
       </div>
     </section>
   );
@@ -97,8 +104,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
 // --- notes -----------------------------------------------------------------
 
-function Notes({ projectId }: { projectId: string }) {
+function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }) {
   const { can, user } = useAuth();
+  /** Writing needs the capability AND a project that still accepts changes. */
+  const may = (capability: Parameters<typeof can>[0]) => can(capability) && !readOnly;
   const queryClient = useQueryClient();
   const [body, setBody] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -160,7 +169,7 @@ function Notes({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
-      {can('note.create') ? (
+      {may('note.create') ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -245,7 +254,7 @@ function Notes({ projectId }: { projectId: string }) {
             )}
 
             <div className="mt-2 flex flex-wrap gap-2">
-              {can('note.create') ? (
+              {may('note.create') ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -257,7 +266,7 @@ function Notes({ projectId }: { projectId: string }) {
                   Reply
                 </button>
               ) : null}
-              {note.author?.id === user?.id && editing !== note.id ? (
+              {note.author?.id === user?.id && editing !== note.id && !readOnly ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -269,7 +278,7 @@ function Notes({ projectId }: { projectId: string }) {
                   Edit
                 </button>
               ) : null}
-              {can('project.update') ? (
+              {may('project.update') ? (
                 <button
                   type="button"
                   onClick={() => change.mutate({ id: note.id, patch: { pinned: !note.pinned } })}
@@ -278,7 +287,7 @@ function Notes({ projectId }: { projectId: string }) {
                   {note.pinned ? 'Unpin' : 'Pin'}
                 </button>
               ) : null}
-              {note.author?.id === user?.id || can('project.update') ? (
+              {(note.author?.id === user?.id || can('project.update')) && !readOnly ? (
                 <button
                   type="button"
                   onClick={() => setRemoving(note)}
@@ -373,7 +382,8 @@ function Notes({ projectId }: { projectId: string }) {
                     {/* A reply is somebody's words too, so it can be
                         corrected and withdrawn like any other note. */}
                     {(reply.author?.id === user?.id || can('project.update')) &&
-                    editing !== reply.id ? (
+                    editing !== reply.id &&
+                    !readOnly ? (
                       <div className="mt-1 flex gap-2">
                         {reply.author?.id === user?.id ? (
                           <button
@@ -424,8 +434,10 @@ function Notes({ projectId }: { projectId: string }) {
 
 // --- links -----------------------------------------------------------------
 
-function Links({ projectId }: { projectId: string }) {
+function Links({ projectId, readOnly }: { projectId: string; readOnly: boolean }) {
   const { can } = useAuth();
+  /** Writing needs the capability AND a project that still accepts changes. */
+  const may = (capability: Parameters<typeof can>[0]) => can(capability) && !readOnly;
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<LinkKind>('REPO');
   const [label, setLabel] = useState('');
@@ -529,7 +541,7 @@ function Links({ projectId }: { projectId: string }) {
               )}
             </div>
 
-            {can('link.manage') && !link.isWithheld ? (
+            {may('link.manage') && !link.isWithheld ? (
               <button
                 type="button"
                 onClick={() => setRemoving(link)}
@@ -542,7 +554,7 @@ function Links({ projectId }: { projectId: string }) {
         ))}
       </ul>
 
-      {can('link.manage') ? (
+      {may('link.manage') ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -640,8 +652,10 @@ function Links({ projectId }: { projectId: string }) {
 
 // --- files -----------------------------------------------------------------
 
-function Files({ projectId }: { projectId: string }) {
+function Files({ projectId, readOnly }: { projectId: string; readOnly: boolean }) {
   const { can, user } = useAuth();
+  /** Writing needs the capability AND a project that still accepts changes. */
+  const may = (capability: Parameters<typeof can>[0]) => can(capability) && !readOnly;
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -753,7 +767,7 @@ function Files({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
-      {can('file.upload') ? (
+      {may('file.upload') ? (
         <div className="mb-4">
           <label htmlFor="file-input" className="label">
             Add a file
@@ -805,7 +819,7 @@ function Files({ projectId }: { projectId: string }) {
               {downloading === file.id ? <Spinner className="h-4 w-4" /> : null}
               Download
             </button>
-            {file.uploadedBy?.id === user?.id || can('project.update') ? (
+            {(file.uploadedBy?.id === user?.id || can('project.update')) && !readOnly ? (
               <button
                 type="button"
                 onClick={() => setRemoving(file)}

@@ -93,6 +93,7 @@ type ProjectRow = {
   id: string;
   code: string;
   name: string;
+  deletedAt: Date | null;
   description: string | null;
   client: { id: string; name: string };
   manager: { id: string; name: string };
@@ -191,6 +192,7 @@ export function toProjectSummary(row: ProjectRow, now = new Date()): ProjectSumm
     id: row.id,
     code: row.code,
     name: row.name,
+    isArchived: row.deletedAt !== null,
     description: row.description,
     client: row.client,
     manager: row.manager,

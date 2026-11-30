@@ -482,6 +482,7 @@ export function BudgetPage() {
         title={`Cancel ${cancelling?.number ?? 'this invoice'}?`}
         description="It stops counting towards what has been billed, and cannot be reopened. The number is not reused."
         confirmLabel="Cancel invoice"
+        cancelLabel="Keep it"
         busy={advance.isPending}
         onConfirm={() => cancelling && advance.mutate({ id: cancelling.id, status: 'CANCELLED' })}
         onCancel={() => setCancelling(null)}
@@ -523,6 +524,7 @@ export function BudgetPage() {
           <input
             id="pay-date"
             type="date"
+            max={new Date().toISOString().slice(0, 10)}
             value={paidOn}
             onChange={(event) => setPaidOn(event.target.value)}
             className="input mt-1.5"

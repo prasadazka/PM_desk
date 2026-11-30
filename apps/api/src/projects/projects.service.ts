@@ -79,7 +79,7 @@ export class ProjectsService {
   }
 
   async findOne(id: string, actor: RequestUser): Promise<ProjectDetail> {
-    const project = await this.loadVisible(id, actor);
+    const project = await this.loadVisible(id, actor, { allowArchived: true });
     return this.withMoneyVisibility(toProjectDetail(project), actor);
   }
 
@@ -153,7 +153,8 @@ export class ProjectsService {
     actor: RequestUser,
     request: Request,
   ): Promise<ProjectDetail> {
-    const existing = await this.loadVisible(id, actor);
+    const existing = await this.loadVisible(id, actor, { allowArchived: true });
+    assertNotArchived(existing);
 
     await this.assertReferencesExist(dto.clientId, dto.managerId, dto.teamId ?? undefined, dto.tagIds);
     this.assertDatesMakeSense(
@@ -238,7 +239,10 @@ export class ProjectsService {
   }
 
   async archive(id: string, actor: RequestUser, request: Request): Promise<void> {
-    const project = await this.loadVisible(id, actor);
+    const project = await this.loadVisible(id, actor, { allowArchived: true });
+    if (project.deletedAt) {
+      throw new ForbiddenException('That project is already archived.');
+    }
 
     /**
      * Open tickets block the archive, the same way live projects block
@@ -301,7 +305,8 @@ export class ProjectsService {
     actor: RequestUser,
     request: Request,
   ): Promise<MilestoneSummary> {
-    const project = await this.loadVisible(projectId, actor);
+    const project = await this.loadVisible(projectId, actor, { allowArchived: true });
+    assertNotArchived(project);
     await this.assertUserExists(dto.ownerId);
 
     const status = dto.status ?? 'PENDING';
@@ -338,7 +343,8 @@ export class ProjectsService {
     actor: RequestUser,
     request: Request,
   ): Promise<MilestoneSummary> {
-    const project = await this.loadVisible(projectId, actor);
+    const project = await this.loadVisible(projectId, actor, { allowArchived: true });
+    assertNotArchived(project);
     const existing = project.milestones.find((m) => m.id === milestoneId);
     if (!existing) throw new NotFoundException('That milestone does not exist.');
 
@@ -386,7 +392,8 @@ export class ProjectsService {
     actor: RequestUser,
     request: Request,
   ): Promise<void> {
-    const project = await this.loadVisible(projectId, actor);
+    const project = await this.loadVisible(projectId, actor, { allowArchived: true });
+    assertNotArchived(project);
     const existing = project.milestones.find((m) => m.id === milestoneId);
     if (!existing) throw new NotFoundException('That milestone does not exist.');
 
@@ -430,9 +437,20 @@ export class ProjectsService {
     };
   }
 
-  private async loadVisible(id: string, actor: RequestUser) {
+  /**
+   * An archived project can still be opened by anyone who could see it
+   * before — its notes, files and closed tickets are often the reason to go
+   * back to it — but nothing on it changes. Writers leave `allowArchived`
+   * unset; only reads pass it. Who may see the money is a separate question,
+   * answered by `withMoneyVisibility`.
+   */
+  private async loadVisible(
+    id: string,
+    actor: RequestUser,
+    options: { allowArchived?: boolean } = {},
+  ) {
     const project = await this.prisma.project.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, ...(options.allowArchived ? {} : { deletedAt: null }) },
       ...projectShape,
     });
     if (!project) throw new NotFoundException('That project does not exist.');
@@ -574,4 +592,13 @@ function byUrgency(a: ProjectSummary, b: ProjectSummary): number {
   const aDue = a.nextMilestone?.dueDate ?? a.revisedEndDate ?? a.plannedEndDate;
   const bDue = b.nextMilestone?.dueDate ?? b.revisedEndDate ?? b.plannedEndDate;
   return aDue.localeCompare(bDue);
+}
+
+/** Said the same way wherever a write lands on an archived project. */
+function assertNotArchived(project: { deletedAt: Date | null }): void {
+  if (project.deletedAt) {
+    throw new ForbiddenException(
+      'That project is archived, so its record cannot be changed.',
+    );
+  }
 }

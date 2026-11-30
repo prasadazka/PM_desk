@@ -145,13 +145,25 @@ export function ProjectDetailPage() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {project.isArchived ? (
+              <span className="chip bg-hold-soft text-hold-ink">Archived</span>
+            ) : null}
             <HealthBadge health={project.health} />
             <StatusBadge status={project.status} />
             <PriorityBadge priority={project.priority} />
           </div>
         </div>
 
-        {can('project.update') ? (
+        {/* An archived project is here to be read, so every control that
+            would change it goes rather than sitting there refusing. */}
+        {project.isArchived ? (
+          <p className="mt-3 text-[12px] font-medium text-muted">
+            This project is archived. Its milestones, tickets, notes and files are
+            kept as a record and can still be read, but nothing on it can be changed.
+          </p>
+        ) : null}
+
+        {can('project.update') && !project.isArchived ? (
           <div className="mt-3 flex flex-wrap gap-2">
             <Link to={`/projects/${project.id}/edit`} className="btn-secondary h-10 px-3 text-xs">
               Edit project
@@ -215,7 +227,7 @@ export function ProjectDetailPage() {
                     {open.length} open
                   </span>
                 ) : null}
-                {can('milestone.manage') ? (
+                {can('milestone.manage') && !project.isArchived ? (
                   <button
                     type="button"
                     onClick={() => setEditingMilestone('new')}
@@ -237,7 +249,7 @@ export function ProjectDetailPage() {
                     <MilestoneRow
                       key={milestone.id}
                       milestone={milestone}
-                      canManage={can('milestone.manage')}
+                      canManage={can('milestone.manage') && !project.isArchived}
                       busy={toggleDone.isPending}
                       onToggle={(doneNow) =>
                         toggleDone.mutate({ milestone, done: doneNow })
@@ -286,7 +298,7 @@ export function ProjectDetailPage() {
               )}
             </section>
 
-            <ProjectWorkspace projectId={project.id} />
+            <ProjectWorkspace projectId={project.id} readOnly={project.isArchived} />
           </div>
 
           <div className="space-y-4">

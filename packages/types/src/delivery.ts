@@ -128,6 +128,12 @@ export interface ProjectSummary {
   id: string;
   code: string;
   name: string;
+  /**
+   * Archived projects can still be opened and read by anyone who could see
+   * them before — the record is often the reason to go back — but nothing
+   * on them changes. The UI uses this to drop every write control.
+   */
+  isArchived: boolean;
   description: string | null;
   client: { id: string; name: string };
   manager: { id: string; name: string };
