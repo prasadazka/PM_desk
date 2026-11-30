@@ -149,8 +149,8 @@ export function DashboardPage() {
                 'Budget, costs and invoices'
               )}
             </li>
-            <li className="flex items-center gap-2.5 text-muted">
-              <Tick /> Notes, links and files
+            <li className="flex items-center gap-2.5">
+              <Tick done /> Notes, links and files
             </li>
             <li className="flex items-center gap-2.5">
               <Tick done />

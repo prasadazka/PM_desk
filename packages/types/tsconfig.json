@@ -3,7 +3,10 @@
     "target": "ES2022",
     "module": "CommonJS",
     "moduleResolution": "Node",
-    "lib": ["ES2022"],
+    // DOM is here for `URL`, which exists in both Node and the browser but
+    // is not in the ES2022 lib. This package must stay runtime-agnostic:
+    // nothing here may touch `document` or `window`.
+    "lib": ["ES2022", "DOM"],
     "strict": true,
     "skipLibCheck": true,
     "esModuleInterop": true,

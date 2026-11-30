@@ -30,6 +30,7 @@ import {
   TagChip,
   formatDay,
 } from '../components/HealthBadge';
+import { ProjectWorkspace } from '../components/ProjectWorkspace';
 import { Sheet } from '../components/Sheet';
 import { ChannelChip, TicketAge, TicketStatusBadge } from '../components/TicketBadges';
 import { Spinner } from '../components/Spinner';
@@ -284,6 +285,8 @@ export function ProjectDetailPage() {
                 </ul>
               )}
             </section>
+
+            <ProjectWorkspace projectId={project.id} />
           </div>
 
           <div className="space-y-4">

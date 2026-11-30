@@ -54,6 +54,8 @@ model User {
   ownedMilestones Milestone[]     @relation("MilestoneOwner")
   raisedTickets   Ticket[]        @relation("TicketRaisedBy")
   recordedCosts   CostEntry[]     @relation("CostRecordedBy")
+  authoredNotes   ProjectNote[]   @relation("NoteAuthor")
+  uploadedFiles   Attachment[]    @relation("FileUploadedBy")
   assignedTickets Ticket[]        @relation("TicketAssignee")
 
   @@index([role])
@@ -235,6 +237,9 @@ model Project {
   checks     MaintenanceCheck[]
   costs      CostEntry[]
   invoices   Invoice[]
+  notes      ProjectNote[]
+  links      ProjectLink[]
+  files      Attachment[]
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -280,8 +285,9 @@ model Milestone {
   completedAt DateTime?
   sortOrder   Int       @default(0)
 
-  tickets  Ticket[]
-  invoices Invoice[]
+  tickets     Ticket[]
+  invoices    Invoice[]
+  attachments Attachment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -377,6 +383,8 @@ model Ticket {
   /// For the maintenance module: billable work draws down an AMC bundle.
   billable     Boolean @default(false)
   minutesSpent Int     @default(0)
+
+  attachments Attachment[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -543,5 +551,106 @@ model Invoice {
   @@index([projectId])
   @@index([status])
   @@index([dueOn])
+  @@index([deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Notes, links and files
+// ---------------------------------------------------------------------------
+
+/// A note on a project. Threaded one level: a note, and replies to it.
+/// Everything here is internal — clients have no login, so there is no
+/// internal/visible split to get wrong.
+model ProjectNote {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  body String
+
+  authorId String?
+  author   User?   @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  /// Kept at the top of the list. Pinning is a manager's call.
+  pinned Boolean @default(false)
+
+  /// Set on a reply. Replies cannot themselves have replies — one level is
+  /// enough to follow a conversation, and more turns into a forum.
+  parentId String?
+  parent   ProjectNote?  @relation("NoteReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  ProjectNote[] @relation("NoteReplies")
+
+  /// Set when the body is changed, so an edited note is visibly edited.
+  editedAt DateTime?
+
+  attachments Attachment[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([parentId])
+  @@index([deletedAt])
+}
+
+/// Where the work lives: repository, staging, live, designs, drive, hosting.
+model ProjectLink {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// REPO / STAGING / LIVE / DESIGN / DRIVE / HOSTING / CREDENTIALS / OTHER.
+  kind  String  @default("OTHER")
+  label String
+  url   String
+  notes String?
+
+  /// A link to somewhere credentials live. The address itself is withheld
+  /// from anyone without `credential.view` — knowing the vault exists is
+  /// harmless, knowing where it is is not.
+  isSensitive Boolean @default(false)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([deletedAt])
+}
+
+/// An uploaded file. The bytes live on disk under a generated key; the
+/// original name is only ever used when handing the file back.
+model Attachment {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// Optional anchors. A file can hang off a ticket, a milestone or a note
+  /// rather than the project at large.
+  ticketId    String?
+  ticket      Ticket?      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  milestoneId String?
+  milestone   Milestone?   @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  noteId      String?
+  note        ProjectNote? @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  /// As the uploader's computer had it. Shown, never used as a path.
+  filename   String
+  mimeType   String
+  sizeBytes  Int
+  /// The name on disk: generated, so a crafted filename cannot escape the
+  /// storage directory or overwrite anything.
+  storageKey String @unique
+
+  uploadedById String?
+  uploadedBy   User?   @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  @@index([projectId])
+  @@index([ticketId])
+  @@index([noteId])
   @@index([deletedAt])
 }

@@ -12,6 +12,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { ProjectsModule } from './projects/projects.module';
 import { TagsModule } from './tags/tags.module';
 import { TicketsModule } from './tickets/tickets.module';
+import { WorkspaceModule } from './workspace/workspace.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { TeamsModule } from './teams/teams.module';
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module';
     TicketsModule,
     MaintenanceModule,
     BudgetModule,
+    WorkspaceModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
