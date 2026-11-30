@@ -28,6 +28,9 @@ export function uniqueEmail(prefix: string): string {
 
 export async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login');
+  // The app bounces an already-signed-in visitor away from /login, so wait for
+  // the form rather than assuming it is there the instant the page loads.
+  await page.getByLabel('Work email').waitFor({ state: 'visible' });
   await page.getByLabel('Work email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();

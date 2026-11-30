@@ -12,6 +12,7 @@ import {
   PROJECT_MEMBER_ROLE_LABELS,
   PROJECT_TYPE_LABELS,
   formatMinor,
+  formatMinutes,
 } from '@pm-desk/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -309,6 +310,54 @@ export function ProjectDetailPage() {
               </dl>
             </section>
 
+            {project.maintenance ? (
+              <section className="card p-4">
+                <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+                  Maintenance hours
+                </h2>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="tnum text-lg font-bold -tracking-[0.4px]">
+                    {formatMinutes(project.maintenance.consumedMinutes)}
+                  </span>
+                  <span className="text-[11px] font-medium text-muted">
+                    of{' '}
+                    {project.maintenance.bundledMinutes > 0
+                      ? formatMinutes(project.maintenance.bundledMinutes)
+                      : 'no bundle'}
+                  </span>
+                </div>
+                {project.maintenance.bundledMinutes > 0 ? (
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-track">
+                    <div
+                      className={`h-full rounded-full ${
+                        project.maintenance.isOverBundle ? 'bg-bad' : 'bg-ok'
+                      }`}
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (project.maintenance.consumedMinutes /
+                              project.maintenance.bundledMinutes) *
+                              100,
+                          ),
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                ) : null}
+                <p
+                  className={`mt-2 text-[11px] font-medium ${
+                    project.maintenance.isOverBundle ? 'font-semibold text-bad-ink' : 'text-muted'
+                  }`}
+                >
+                  {project.maintenance.isOverBundle
+                    ? 'Past the bundled hours — further work is chargeable.'
+                    : `${formatMinutes(project.maintenance.remainingMinutes)} left`}{' '}
+                  · {project.maintenance.label} ends {formatDay(project.maintenance.periodEnd)}
+                </p>
+              </section>
+            ) : null}
+
             <section className="card p-4">
               <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
                 On this project
@@ -371,10 +420,20 @@ export function ProjectDetailPage() {
             ? `This project has ${project.openTicketCount} open ticket${
                 project.openTicketCount === 1 ? '' : 's'
               }. Resolve or close them first — archiving would take them off the queue with nobody told.`
-            : 'It disappears from the project list and is marked cancelled. Its closed tickets and history stay findable.'
+            : project.liveContractCount > 0
+              ? `This project has ${project.liveContractCount} maintenance contract${
+                  project.liveContractCount === 1 ? '' : 's'
+                } still running, with hours and any overage attached. End or remove ${
+                  project.liveContractCount === 1 ? 'it' : 'them'
+                } first.`
+              : 'It disappears from the project list and is marked cancelled. Its closed tickets, contracts and history stay findable.'
         }
         confirmLabel="Archive"
-        busy={archive.isPending || project.openTicketCount > 0}
+        busy={
+          archive.isPending ||
+          project.openTicketCount > 0 ||
+          project.liveContractCount > 0
+        }
         onConfirm={() => archive.mutate()}
         onCancel={() => setArchiving(false)}
       />

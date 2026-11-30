@@ -149,6 +149,22 @@ export interface ProjectSummary {
   milestonesDone: number;
   /** Open tickets on this project — what archiving has to warn about. */
   openTicketCount: number;
+  /**
+   * Hours on the maintenance period covering today, for anyone who can see
+   * the project. Deliberately no rates or money: the team needs to know when
+   * they are working past the bundle, not what it is worth.
+   */
+  maintenance: {
+    contractId: string;
+    label: string;
+    periodEnd: string;
+    bundledMinutes: number;
+    consumedMinutes: number;
+    remainingMinutes: number;
+    isOverBundle: boolean;
+  } | null;
+  /** Contracts still running, which archiving has to warn about too. */
+  liveContractCount: number;
   /** The soonest unfinished milestone, which is what a manager scans for. */
   nextMilestone: { id: string; title: string; dueDate: string; daysOverdue: number } | null;
   budgetAllocatedMinor: number | null;

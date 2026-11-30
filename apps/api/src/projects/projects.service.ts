@@ -67,7 +67,10 @@ export class ProjectsService {
 
     where.AND = and;
 
-    const projects = await this.prisma.project.findMany({ where, ...projectShape });
+    const projects = await this.prisma.project.findMany({
+      where,
+      ...projectShape,
+    });
     const now = new Date();
 
     return projects
@@ -254,6 +257,22 @@ export class ProjectsService {
         `${project.code} still has ${open} open ticket${
           open === 1 ? '' : 's'
         }. Resolve or close them first.`,
+      );
+    }
+
+    /**
+     * A running contract has money attached — unbilled overage, hours a
+     * client has paid for. Archiving used to take it off every screen with
+     * nothing said.
+     */
+    const live = await this.prisma.maintenanceContract.count({
+      where: { projectId: id, deletedAt: null, periodEnd: { gte: new Date() } },
+    });
+    if (live > 0) {
+      throw new ConflictException(
+        `${project.code} has ${live} maintenance contract${
+          live === 1 ? '' : 's'
+        } still running. End or archive ${live === 1 ? 'it' : 'them'} first.`,
       );
     }
 

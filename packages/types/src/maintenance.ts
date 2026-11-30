@@ -49,6 +49,13 @@ export interface MaintenanceCheckSummary {
   isOverdue: boolean;
   /** Within a fortnight, which is when a certificate starts to matter. */
   isDueSoon: boolean;
+  /** Has an interval, so completing it schedules the next one. */
+  isRecurring: boolean;
+  /**
+   * A one-off that has been done. It is finished, not due again — parking it
+   * a year out would bring back something nobody has to do twice.
+   */
+  isDone: boolean;
 }
 
 export interface MaintenanceContractSummary {
@@ -63,7 +70,7 @@ export interface MaintenanceContractSummary {
   /** Billable ticket time reported inside this period. */
   consumedMinutes: number;
   remainingMinutes: number;
-  /** 0–100, capped for display; `isOverBundle` tells you if it went past. */
+  /** Not capped: 117% is the honest answer when the bundle is overrun. */
   percentUsed: number;
   isOverBundle: boolean;
   bundleState: BundleState;
@@ -80,8 +87,14 @@ export interface MaintenanceContractSummary {
   state: ContractState;
 
   notes: string | null;
-  /** Checks on the same project, so one card tells the whole story. */
+  /**
+   * Overdue checks on the same project. Reported only against the period
+   * covering today — a contract that has not started has nobody minding it,
+   * and showing it the same warning twice over just doubles the noise.
+   */
   checksOverdue: number;
+  /** A later period already exists, so this one has been renewed. */
+  hasSuccessor: boolean;
   createdAt: string;
 }
 

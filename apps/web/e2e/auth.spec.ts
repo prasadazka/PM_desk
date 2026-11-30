@@ -224,6 +224,7 @@ test.describe('Forced password change', () => {
 
     // And the new password works on a fresh sign-in.
     await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login$/);
     await signIn(page, member.email, 'Chosen@Desk2026');
     await expect(page.getByRole('heading', { name: /^Hello,/ })).toBeVisible();
   });

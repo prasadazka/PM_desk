@@ -61,6 +61,9 @@ export function MaintenancePage() {
   });
 
   const refresh = () => {
+    // Clearing here means a stale complaint about one action does not outlive
+    // the next one that worked.
+    setError(null);
     void queryClient.invalidateQueries({ queryKey: ['contracts'] });
     void queryClient.invalidateQueries({ queryKey: ['checks'] });
   };
@@ -73,6 +76,21 @@ export function MaintenancePage() {
       }),
     onSuccess: refresh,
     onError: (cause) => setError(describe(cause)),
+  });
+
+  const [removing, setRemoving] = useState<MaintenanceContractSummary | null>(null);
+
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      api<void>(`/maintenance/contracts/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setRemoving(null);
+      refresh();
+    },
+    onError: (cause) => {
+      setRemoving(null);
+      setError(describe(cause));
+    },
   });
 
   const renew = useMutation({
@@ -100,7 +118,7 @@ export function MaintenancePage() {
         title="Maintenance"
         subtitle={
           contracts.isSuccess
-            ? `${contracts.data.length} contract${contracts.data.length === 1 ? '' : 's'} · ${dueRenewal.length} due renewal · ${overdueChecks.length} checks overdue`
+            ? `${contracts.data.length} contract${contracts.data.length === 1 ? '' : 's'} · ${dueRenewal.length} due renewal · ${overdueChecks.length} check${overdueChecks.length === 1 ? '' : 's'} overdue`
             : undefined
         }
         action={
@@ -204,7 +222,8 @@ export function MaintenancePage() {
                   >
                     <div
                       className={`h-full rounded-full ${BUNDLE_FILL[contract.bundleState]}`}
-                      style={{ width: `${contract.percentUsed}%` }}
+                      // The figure can exceed 100; the bar cannot.
+                      style={{ width: `${Math.min(100, contract.percentUsed)}%` }}
                     />
                   </div>
                 ) : null}
@@ -214,7 +233,7 @@ export function MaintenancePage() {
                     {formatMinutes(contract.overageMinutes)} over the bundle
                     {contract.overageValueMinor !== null
                       ? ` · ${formatMinor(contract.overageValueMinor, contract.currency)} billable`
-                      : ''}
+                      : ' · no overage rate set, so nothing is billed'}
                   </p>
                 ) : (
                   <p className="mt-1.5 text-[11px] font-medium text-muted">
@@ -240,12 +259,25 @@ export function MaintenancePage() {
                   >
                     Edit
                   </button>
+                  {contract.hasSuccessor ? (
+                    <span className="flex h-10 items-center text-[11px] font-medium text-muted">
+                      Already renewed
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setRenewing(contract)}
+                      className="btn-secondary h-10 px-3 text-xs"
+                    >
+                      Renew
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setRenewing(contract)}
-                    className="btn-secondary h-10 px-3 text-xs"
+                    onClick={() => setRemoving(contract)}
+                    className="btn-danger h-10 px-3 text-xs"
                   >
-                    Renew
+                    Remove
                   </button>
                 </div>
               ) : null}
@@ -293,12 +325,14 @@ export function MaintenancePage() {
                   {can('amc.manage') ? (
                     <button
                       type="button"
-                      disabled={complete.isPending}
+                      disabled={complete.isPending || check.isDone}
                       onClick={() => complete.mutate(check.id)}
                       aria-label={`Mark ${check.label} done`}
-                      className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center
-                                 rounded-full border-2 border-field bg-surface text-transparent
-                                 hover:border-ok hover:text-ok"
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                        check.isDone
+                          ? 'border-ok bg-ok text-white'
+                          : 'border-field bg-surface text-transparent hover:border-ok hover:text-ok'
+                      }`}
                     >
                       <CheckIcon size={13} />
                     </button>
@@ -320,13 +354,17 @@ export function MaintenancePage() {
                             : 'text-muted'
                       }`}
                     >
-                      {check.isOverdue
-                        ? `Due ${formatDay(check.dueAt)} · ${check.daysOverdue}d overdue`
-                        : `Due ${formatDay(check.dueAt)}`}
-                      {check.intervalDays ? ` · every ${check.intervalDays}d` : ' · one-off'}
-                      {check.lastCompletedAt
-                        ? ` · last done ${formatDay(check.lastCompletedAt)}`
-                        : ''}
+                      {check.isDone
+                        ? `Done ${formatDay(check.lastCompletedAt)} · one-off, nothing further`
+                        : `${
+                            check.isOverdue
+                              ? `Due ${formatDay(check.dueAt)} · ${check.daysOverdue}d overdue`
+                              : `Due ${formatDay(check.dueAt)}`
+                          }${check.isRecurring ? ` · every ${check.intervalDays}d` : ' · one-off'}${
+                            check.lastCompletedAt
+                              ? ` · last done ${formatDay(check.lastCompletedAt)}`
+                              : ''
+                          }`}
                     </p>
                   </div>
                 </li>
@@ -358,6 +396,16 @@ export function MaintenancePage() {
         busy={renew.isPending}
         onConfirm={() => renewing && renew.mutate(renewing.id)}
         onCancel={() => setRenewing(null)}
+      />
+
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${removing?.label ?? 'this contract'}?`}
+        description="The contract is archived. Tickets and their logged time are untouched — only the period and its terms go."
+        confirmLabel="Remove"
+        busy={remove.isPending}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+        onCancel={() => setRemoving(null)}
       />
 
       <ContractSheet
@@ -598,8 +646,11 @@ function ContractSheet({
               value={rateRupees}
               onChange={(event) => setRateRupees(event.target.value)}
               className="input mt-1.5 tnum"
-              placeholder="1500"
+              aria-describedby="mc-rate-hint"
             />
+            <p id="mc-rate-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+              Without this, overage shows as hours only and nothing is billed.
+            </p>
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import type {
   BillingModel,
+  ProjectSummary as ProjectSummaryType,
   MilestoneSummary,
   Priority,
   ProjectDetail,
@@ -22,6 +23,8 @@ import {
   isProjectStatus,
   isProjectType,
   isTagGroup,
+  isTicketOpen,
+  isTicketStatus,
 } from '@pm-desk/types';
 
 /** Everything the summary and detail mappers below need, selected once. */
@@ -35,9 +38,27 @@ export const projectShape = {
       include: { owner: { select: { id: true, name: true } } },
       orderBy: [{ dueDate: 'asc' }, { sortOrder: 'asc' }],
     },
+    // One selection feeds two numbers: how many are open, and how much
+    // billable time falls inside the current maintenance period.
     tickets: {
-      where: { deletedAt: null, status: { notIn: ['RESOLVED', 'CLOSED'] } },
-      select: { id: true },
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        status: true,
+        billable: true,
+        minutesSpent: true,
+        reportedAt: true,
+      },
+    },
+    contracts: {
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        label: true,
+        periodStart: true,
+        periodEnd: true,
+        bundledMinutes: true,
+      },
     },
     members: {
       where: { user: { deletedAt: null } },
@@ -85,7 +106,20 @@ type ProjectRow = {
   billingModel: string;
   createdAt: Date;
   milestones: MilestoneRow[];
-  tickets: { id: string }[];
+  tickets: {
+    id: string;
+    status: string;
+    billable: boolean;
+    minutesSpent: number;
+    reportedAt: Date;
+  }[];
+  contracts: {
+    id: string;
+    label: string;
+    periodStart: Date;
+    periodEnd: Date;
+    bundledMinutes: number;
+  }[];
   tags: { tag: { id: string; name: string; group: string; color: string | null } }[];
   members: {
     role: string;
@@ -102,6 +136,7 @@ const asBilling = (v: string): BillingModel => (isBillingModel(v) ? v : 'FIXED')
 const asGroup = (v: string): TagGroup => (isTagGroup(v) ? v : 'OTHER');
 const asMemberRole = (v: string): ProjectMemberRole =>
   isProjectMemberRole(v) ? v : 'MEMBER';
+const safeTicketStatus = (v: string) => (isTicketStatus(v) ? v : 'NEW');
 
 export function toMilestone(row: MilestoneRow, now = new Date()): MilestoneSummary {
   const status = isMilestoneStatus(row.status) ? row.status : 'PENDING';
@@ -173,7 +208,10 @@ export function toProjectSummary(row: ProjectRow, now = new Date()): ProjectSumm
     progressOverride: row.progressOverride,
     milestoneCount: milestones.length,
     milestonesDone: milestones.filter((m) => m.status === 'DONE').length,
-    openTicketCount: row.tickets.length,
+    openTicketCount: row.tickets.filter((t) => isTicketOpen(safeTicketStatus(t.status)))
+      .length,
+    maintenance: maintenanceFor(row, now),
+    liveContractCount: row.contracts.filter((c) => c.periodEnd >= now).length,
     nextMilestone: next
       ? {
           id: next.id,
@@ -193,6 +231,35 @@ export function toProjectSummary(row: ProjectRow, now = new Date()): ProjectSumm
     })),
     memberCount: row.members.length,
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Hours on the period covering today, for anyone who can see the project.
+ * No rates and no money: delivery staff need to know when they are working
+ * past the bundle, not what the overage is worth.
+ */
+function maintenanceFor(row: ProjectRow, now: Date): ProjectSummaryType['maintenance'] {
+  const current = row.contracts.find((c) => c.periodStart <= now && c.periodEnd >= now);
+  if (!current) return null;
+
+  const consumedMinutes = row.tickets
+    .filter(
+      (t) =>
+        t.billable &&
+        t.reportedAt >= current.periodStart &&
+        t.reportedAt <= current.periodEnd,
+    )
+    .reduce((total, t) => total + t.minutesSpent, 0);
+
+  return {
+    contractId: current.id,
+    label: current.label,
+    periodEnd: current.periodEnd.toISOString(),
+    bundledMinutes: current.bundledMinutes,
+    consumedMinutes,
+    remainingMinutes: Math.max(0, current.bundledMinutes - consumedMinutes),
+    isOverBundle: current.bundledMinutes > 0 && consumedMinutes > current.bundledMinutes,
   };
 }
 

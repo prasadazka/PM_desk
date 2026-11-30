@@ -123,20 +123,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    clearTimer();
+
+    /**
+     * Leave first, revoke after.
+     *
+     * Two reasons the order matters. Navigating off the protected route
+     * before going anonymous stops the route guard filing the current page as
+     * "where you were headed", which used to hand the next person on this
+     * browser someone else's last page. And not waiting on the network means
+     * signing out is immediate — while this awaited the request, a quick
+     * click elsewhere could still land on a page the user had just left.
+     */
+    navigate('/login', { replace: true, state: null });
+    setUser(null);
+    setStatus('anonymous');
+
     try {
+      // The access token is still held in the module, so this call can
+      // authenticate itself before it is cleared below.
       await api<void>('/auth/logout', { method: 'POST' });
+    } catch {
+      // The cookie expires on its own; nothing useful to tell the user.
     } finally {
-      clearTimer();
       setAccessToken(null);
-
-      // Leave the protected route *before* going anonymous. Otherwise the
-      // route guard redirects on the way out and files the page you were on
-      // as "where you were headed" — so the next person to sign in, on the
-      // same browser, lands on someone else's last page.
-      navigate('/login', { replace: true, state: null });
-
-      setUser(null);
-      setStatus('anonymous');
     }
   }, [clearTimer, navigate]);
 

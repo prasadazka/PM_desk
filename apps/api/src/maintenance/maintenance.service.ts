@@ -64,7 +64,10 @@ export class MaintenanceService {
     const bucket = query.bucket ?? 'live';
     const where: Prisma.MaintenanceContractWhereInput = {
       deletedAt: null,
-      project: { deletedAt: null, ...this.projectScope(actor) },
+      // Archived projects keep their contracts listed. A contract cannot be
+      // live when a project is archived, so this never clutters the current
+      // view — but last year's terms stay findable.
+      project: this.projectScope(actor),
     };
 
     if (query.projectId) where.projectId = query.projectId;
@@ -257,7 +260,7 @@ export class MaintenanceService {
       where: {
         deletedAt: null,
         ...(projectId ? { projectId } : {}),
-        project: { deletedAt: null, ...this.projectScope(actor) },
+        project: this.projectScope(actor),
       },
       orderBy: { dueAt: 'asc' },
     });
@@ -345,12 +348,14 @@ export class MaintenanceService {
     if (dto.nextDueAt) {
       nextDue = new Date(dto.nextDueAt);
     } else if (existing.intervalDays) {
+      // From today, not from the old due date — a check left late should not
+      // come back due the moment it is done.
       nextDue = new Date(now.getTime() + existing.intervalDays * 24 * 60 * 60 * 1000);
     } else {
-      // A one-off has nothing to roll forward to, so it parks a year out
-      // rather than sitting permanently overdue.
-      nextDue = new Date(now);
-      nextDue.setFullYear(nextDue.getFullYear() + 1);
+      // A one-off is finished. Its date stays put and `isDone` takes it out
+      // of the due lists; inventing a date a year out would bring back
+      // something nobody has to do twice.
+      nextDue = existing.dueAt;
     }
 
     const check = await this.prisma.maintenanceCheck.update({
@@ -368,9 +373,9 @@ export class MaintenanceService {
       action: 'check.complete',
       entity: 'MaintenanceCheck',
       entityId: id,
-      summary: `${actor.name} completed "${check.label}"; next due ${nextDue
-        .toISOString()
-        .slice(0, 10)}`,
+      summary: existing.intervalDays
+        ? `${actor.name} completed "${check.label}"; next due ${nextDue.toISOString().slice(0, 10)}`
+        : `${actor.name} completed the one-off check "${check.label}"`,
       request,
     });
 
@@ -475,10 +480,33 @@ export class MaintenanceService {
 
   private async toSummary(contract: ContractRow): Promise<MaintenanceContractSummary> {
     const now = new Date();
-    const [consumedMinutes, checksOverdue] = await Promise.all([
+    const state = deriveContractState(
+      contract.periodStart,
+      contract.periodEnd,
+      contract.renewalNoticeDays,
+      now,
+    );
+    const isCurrent = state === 'ACTIVE' || state === 'DUE_RENEWAL';
+
+    const [consumedMinutes, checksOverdue, successor] = await Promise.all([
       this.consumedMinutesFor(contract),
-      this.prisma.maintenanceCheck.count({
-        where: { projectId: contract.projectId, deletedAt: null, dueAt: { lt: now } },
+      isCurrent
+        ? this.prisma.maintenanceCheck.count({
+            where: {
+              projectId: contract.projectId,
+              deletedAt: null,
+              dueAt: { lt: now },
+              // A finished one-off is done, not overdue.
+              NOT: { AND: [{ intervalDays: null }, { lastCompletedAt: { not: null } }] },
+            },
+          })
+        : Promise.resolve(0),
+      this.prisma.maintenanceContract.count({
+        where: {
+          projectId: contract.projectId,
+          deletedAt: null,
+          periodStart: { gt: contract.periodStart },
+        },
       }),
     ]);
 
@@ -500,8 +528,8 @@ export class MaintenanceService {
       bundledMinutes: bundled,
       consumedMinutes,
       remainingMinutes: remaining,
-      percentUsed:
-        bundled > 0 ? Math.min(100, Math.round((consumedMinutes / bundled) * 100)) : 0,
+      // Not capped: at 11h40m of 10h the honest answer is 117%.
+      percentUsed: bundled > 0 ? Math.round((consumedMinutes / bundled) * 100) : 0,
       isOverBundle: bundled > 0 && consumedMinutes > bundled,
       bundleState: deriveBundleState(bundled, consumedMinutes),
       overageMinutes,
@@ -511,14 +539,10 @@ export class MaintenanceService {
       renewalNoticeDays: contract.renewalNoticeDays,
       autoRenew: contract.autoRenew,
       daysToRenewal: wholeDaysBetween(now, contract.periodEnd),
-      state: deriveContractState(
-        contract.periodStart,
-        contract.periodEnd,
-        contract.renewalNoticeDays,
-        now,
-      ),
+      state,
       notes: contract.notes,
       checksOverdue,
+      hasSuccessor: successor > 0,
       createdAt: contract.createdAt.toISOString(),
     };
   }
@@ -537,6 +561,9 @@ type CheckRow = {
 
 function toCheckSummary(check: CheckRow, now = new Date()): MaintenanceCheckSummary {
   const daysUntilDue = wholeDaysBetween(now, check.dueAt);
+  const isRecurring = check.intervalDays !== null;
+  const isDone = !isRecurring && check.lastCompletedAt !== null;
+
   return {
     id: check.id,
     projectId: check.projectId,
@@ -546,10 +573,12 @@ function toCheckSummary(check: CheckRow, now = new Date()): MaintenanceCheckSumm
     dueAt: check.dueAt.toISOString(),
     intervalDays: check.intervalDays,
     lastCompletedAt: check.lastCompletedAt?.toISOString() ?? null,
-    daysOverdue: Math.max(0, -daysUntilDue),
+    daysOverdue: isDone ? 0 : Math.max(0, -daysUntilDue),
     daysUntilDue,
-    isOverdue: daysUntilDue < 0,
-    isDueSoon: daysUntilDue >= 0 && daysUntilDue <= DUE_SOON_DAYS,
+    isOverdue: !isDone && daysUntilDue < 0,
+    isDueSoon: !isDone && daysUntilDue >= 0 && daysUntilDue <= DUE_SOON_DAYS,
+    isRecurring,
+    isDone,
   };
 }
 
