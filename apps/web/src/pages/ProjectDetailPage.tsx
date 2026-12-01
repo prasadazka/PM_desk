@@ -48,6 +48,7 @@ export function ProjectDetailPage() {
   const [editingMilestone, setEditingMilestone] = useState<MilestoneSummary | 'new' | null>(null);
   const [removing, setRemoving] = useState<MilestoneSummary | null>(null);
   const [archiving, setArchiving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const projectQuery = useQuery({
     queryKey: ['project', id],
@@ -105,6 +106,19 @@ export function ProjectDetailPage() {
     },
   });
 
+  const restore = useMutation({
+    mutationFn: () => api<void>(`/projects/${id}/restore`, { method: 'POST' }),
+    onSuccess: () => {
+      setRestoring(false);
+      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      void queryClient.invalidateQueries({ queryKey: ['project', id] });
+    },
+    onError: (cause) => {
+      setRestoring(false);
+      setError(describe(cause));
+    },
+  });
+
   if (projectQuery.isPending) {
     return (
       <div className="flex justify-center py-16 text-muted">
@@ -155,12 +169,24 @@ export function ProjectDetailPage() {
         </div>
 
         {/* An archived project is here to be read, so every control that
-            would change it goes rather than sitting there refusing. */}
+            would change it goes rather than sitting there refusing — except
+            the one that un-archives it. */}
         {project.isArchived ? (
-          <p className="mt-3 text-[12px] font-medium text-muted">
-            This project is archived. Its milestones, tickets, notes and files are
-            kept as a record and can still be read, but nothing on it can be changed.
-          </p>
+          <div className="mt-3">
+            <p className="text-[12px] font-medium text-muted">
+              This project is archived. Its milestones, tickets, notes and files are
+              kept as a record and can still be read, but nothing on it can be changed.
+            </p>
+            {can('project.restore') ? (
+              <button
+                type="button"
+                onClick={() => setRestoring(true)}
+                className="btn-secondary mt-2.5 h-10 px-3 text-xs"
+              >
+                Restore
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {can('project.update') && !project.isArchived ? (
@@ -449,6 +475,17 @@ export function ProjectDetailPage() {
         busy={removeMilestone.isPending}
         onConfirm={() => removing && removeMilestone.mutate(removing.id)}
         onCancel={() => setRemoving(null)}
+      />
+
+      <ConfirmDialog
+        open={restoring}
+        title={`Restore ${project.code}?`}
+        description="It goes back into the running list, on hold. Pick its real status from Edit project afterwards — archiving did not record what it was before."
+        confirmLabel="Restore"
+        cancelLabel="Leave it archived"
+        busy={restore.isPending}
+        onConfirm={() => restore.mutate()}
+        onCancel={() => setRestoring(false)}
       />
 
       <ConfirmDialog

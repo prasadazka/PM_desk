@@ -70,7 +70,7 @@ async function seedLateWork(
     data: { assigneeId: userId },
   });
 
-  return { stamp, projectId: project.id as string };
+  return { stamp, projectId: project.id as string, ticketId: ticket.id as string };
 }
 
 test.describe('Dashboard', () => {
@@ -175,6 +175,54 @@ test.describe('Notifications', () => {
     ).toBeVisible();
   });
 
+  test('a ticket notice opens the ticket, not the list', async ({ page, request }) => {
+    const token = await adminToken(request);
+    const admin = (await (
+      await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    ).json()) as { id: string };
+    const member = await seedReadyUser(request, token, { name: 'Link Member', role: 'MEMBER' });
+    const { ticketId } = await seedLateWork(request, token, member.id, admin.id);
+
+    await post(request, token, '/notifications/sweep', {});
+    await signIn(page, member.email, member.password);
+
+    await page.getByRole('button', { name: /Notifications, [1-9]/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Notifications' });
+    await sheet.locator('li button', { hasText: 'has been open' }).first().click();
+
+    // Tickets have their own address, so the notice goes straight to one.
+    await expect(page).toHaveURL(new RegExp(`/tickets/${ticketId}`));
+  });
+
+  test('an admin can run a check from the bell, and nobody else can', async ({
+    page,
+    request,
+  }) => {
+    await signInAsAdmin(page);
+
+    await page.getByRole('button', { name: /^Notifications,/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Notifications' });
+    const checkNow = sheet.getByRole('button', { name: 'Check now' });
+    await expect(checkNow).toBeVisible();
+
+    await checkNow.click();
+    // It says what it found, so the button is not silent when nothing changed.
+    await expect(sheet.getByText(/Checked just now/)).toBeVisible();
+
+    const token = await adminToken(request);
+    const member = await seedReadyUser(request, token, { name: 'No Sweep', role: 'MEMBER' });
+    const context = await page.context().browser()!.newContext();
+    const theirs = await context.newPage();
+    await signIn(theirs, member.email, member.password);
+    await theirs.getByRole('button', { name: /^Notifications,/ }).click();
+    await expect(
+      theirs.getByRole('dialog', { name: 'Notifications' }).getByRole('button', {
+        name: 'Check now',
+      }),
+    ).toHaveCount(0);
+    await context.close();
+  });
+
   test('only an admin can run a sweep by hand', async ({ request }) => {
     const token = await adminToken(request);
     const manager = await seedReadyUser(request, token, { name: 'Sweep Manager', role: 'MANAGER' });
@@ -220,5 +268,57 @@ test.describe('Notifications', () => {
     });
     // The same answer as a missing one, so nobody can probe for other people's.
     expect(stolen.status()).toBe(404);
+  });
+});
+
+test.describe('Archived projects', () => {
+  test('an admin can put one back, and a manager cannot', async ({ page, request }) => {
+    const token = await adminToken(request);
+    const admin = (await (
+      await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    ).json()) as { id: string };
+    const stamp = Date.now().toString(36);
+
+    const client = await post(request, token, '/clients', {
+      name: `Restore client ${stamp}`,
+      contacts: [{ name: 'Restore contact', isPrimary: true }],
+    });
+    const project = await post(request, token, '/projects', {
+      name: `Restore project ${stamp}`,
+      clientId: client.id,
+      managerId: admin.id,
+      startDate: day(-30),
+      plannedEndDate: day(-2),
+      members: [],
+    });
+    await request.delete(`/api/v1/projects/${project.id as string}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    // A manager may archive, but putting one back is an admin's call.
+    const manager = await seedReadyUser(request, token, { name: 'No Restore', role: 'MANAGER' });
+    const login = await request.post('/api/v1/auth/login', {
+      data: { email: manager.email, password: manager.password },
+    });
+    const refused = await request.post(`/api/v1/projects/${project.id as string}/restore`, {
+      headers: { Authorization: `Bearer ${(await login.json()).accessToken as string}` },
+    });
+    expect(refused.status()).toBe(403);
+
+    await signInAsAdmin(page);
+    await page.goto(`/projects/${project.id as string}`);
+    await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Edit project' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Restore' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Leave it archived' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+
+    // Back in the running list, with its controls, and on hold rather than a
+    // status nobody chose.
+    await expect(page.getByRole('link', { name: 'Edit project' })).toBeVisible();
+    await expect(page.getByText('Archived', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('On hold').first()).toBeVisible();
   });
 });

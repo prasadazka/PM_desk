@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
 import { Sheet } from './Sheet';
 import { Spinner } from './Spinner';
@@ -22,6 +23,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { can } = useAuth();
 
   const feed = useQuery({
     queryKey: ['notifications'],
@@ -42,6 +44,17 @@ export function NotificationBell({ className = '' }: { className?: string }) {
 
   const markAllRead = useMutation({
     mutationFn: () => api<{ read: number }>('/notifications/read-all', { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+
+  /**
+   * The sweep runs overnight, so anything fixed or broken during the day
+   * shows up tomorrow. An admin can ask for it now instead of waiting, which
+   * is also the only way to see the effect of fixing something.
+   */
+  const sweep = useMutation({
+    mutationFn: () =>
+      api<{ raised?: number; cleared?: number }>('/notifications/sweep', { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
@@ -84,19 +97,50 @@ export function NotificationBell({ className = '' }: { className?: string }) {
         }
         closeOnBackdrop
         footer={
-          unread > 0 ? (
-            <button
-              type="button"
-              disabled={markAllRead.isPending}
-              onClick={() => markAllRead.mutate()}
-              className="btn-secondary w-full"
-            >
-              {markAllRead.isPending ? <Spinner /> : null}
-              Mark all read
-            </button>
+          unread > 0 || can('settings.manage') ? (
+            <div className="flex gap-2.5">
+              {can('settings.manage') ? (
+                <button
+                  type="button"
+                  disabled={sweep.isPending}
+                  onClick={() => sweep.mutate()}
+                  className="btn-secondary flex-1"
+                >
+                  {sweep.isPending ? <Spinner /> : null}
+                  Check now
+                </button>
+              ) : null}
+              {unread > 0 ? (
+                <button
+                  type="button"
+                  disabled={markAllRead.isPending}
+                  onClick={() => markAllRead.mutate()}
+                  className="btn-secondary flex-1"
+                >
+                  {markAllRead.isPending ? <Spinner /> : null}
+                  Mark all read
+                </button>
+              ) : null}
+            </div>
           ) : undefined
         }
       >
+        {sweep.isSuccess && !sweep.isPending ? (
+          <p className="mb-2 rounded-field bg-canvas px-3 py-2 text-[11px] font-medium text-muted">
+            {sweep.data?.raised === 0 && sweep.data?.cleared === 0
+              ? 'Checked just now — nothing has changed.'
+              : `Checked just now — ${sweep.data?.raised ?? 0} raised, ${
+                  sweep.data?.cleared ?? 0
+                } cleared.`}
+          </p>
+        ) : null}
+
+        {sweep.isError ? (
+          <p className="mb-2 rounded-field bg-bad-soft px-3 py-2 text-[11px] font-medium text-bad-ink">
+            That check could not run.
+          </p>
+        ) : null}
+
         {feed.isPending ? (
           <div className="flex justify-center py-8 text-muted">
             <Spinner className="h-5 w-5" />

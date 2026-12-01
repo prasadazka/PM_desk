@@ -176,6 +176,13 @@ export interface DashboardSummary {
     overdueMinor: number;
     draftedMinor: number;
     receivedThisMonthMinor: number;
+    /**
+     * Maintenance worked past the bundle that nothing has been billed for.
+     * The same figure the budget page shows, summed across what the caller
+     * can see — taken from the budget rollup rather than worked out again,
+     * so the two can never disagree.
+     */
+    unbilledOverageMinor: number;
     currency: string;
     overdueInvoices: DashboardInvoiceRow[];
   } | null;

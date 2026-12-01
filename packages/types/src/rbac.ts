@@ -42,6 +42,9 @@ export const CAPABILITIES = [
   'project.create',
   'project.update',
   'project.archive',
+  // Admin only, by omission from every role list below: archiving is how a
+  // project leaves the running list, and undoing it should not be routine.
+  'project.restore',
   'milestone.manage',
   'progress.update',
 

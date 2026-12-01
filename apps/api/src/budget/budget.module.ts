@@ -145,5 +145,8 @@ export class BudgetController {
 @Module({
   controllers: [BudgetController],
   providers: [BudgetService],
+  // The dashboard asks it for the uninvoiced-overage figure rather than
+  // working the same thing out a second time.
+  exports: [BudgetService],
 })
 export class BudgetModule {}

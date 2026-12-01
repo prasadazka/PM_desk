@@ -103,6 +103,17 @@ export class ProjectsController {
     return this.projects.archive(id, actor, request);
   }
 
+  @RequireCapabilities('project.restore')
+  @Post(':id/restore')
+  @ApiOperation({ summary: 'Put an archived project back' })
+  restore(
+    @Param('id') id: string,
+    @CurrentUser() actor: RequestUser,
+    @Req() request: Request,
+  ): Promise<ProjectDetail> {
+    return this.projects.restore(id, actor, request);
+  }
+
   // --- milestones --------------------------------------------------------
 
   @RequireCapabilities('milestone.manage')

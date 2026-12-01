@@ -226,6 +226,18 @@ export function DashboardPage() {
                       value={formatMinor(data.money.draftedMinor, data.money.currency)}
                       tone={data.money.draftedMinor > 0 ? 'warn' : undefined}
                     />
+                    {/* Only when there is some: a row of zero is noise on a
+                        portfolio with no maintenance contracts. */}
+                    {data.money.unbilledOverageMinor > 0 ? (
+                      <Figure
+                        label="Maintenance overage, unbilled"
+                        value={formatMinor(
+                          data.money.unbilledOverageMinor,
+                          data.money.currency,
+                        )}
+                        tone="warn"
+                      />
+                    ) : null}
                   </div>
 
                   {data.money.overdueInvoices.length > 0 ? (
@@ -316,7 +328,7 @@ function MilestoneList({ rows }: { rows: DashboardMilestoneRow[] }) {
 function TicketRow({ ticket }: { ticket: DashboardTicketRow }) {
   return (
     <li className="px-4 py-2.5">
-      <Link to={`/tickets?ticket=${ticket.id}`} className="block">
+      <Link to={`/tickets/${ticket.id}`} className="block">
         <div className="flex items-start gap-2">
           <span className="tnum shrink-0 text-[11px] font-bold text-muted">{ticket.number}</span>
           <span className="ml-auto shrink-0">

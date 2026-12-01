@@ -297,6 +297,40 @@ export class ProjectsService {
     });
   }
 
+  /**
+   * Puts an archived project back. Archiving is otherwise one-way, which
+   * makes a mis-aimed tap permanent — and now that an archived project can
+   * be opened and read, there is an obvious place to undo it from.
+   *
+   * The status goes back to ON_HOLD rather than to whatever it was before:
+   * archiving set it to CANCELLED and did not record the old value, so
+   * guessing would be inventing. Somebody picks the real one from the edit
+   * form, which is a decision rather than a default.
+   */
+  async restore(id: string, actor: RequestUser, request: Request): Promise<ProjectDetail> {
+    const project = await this.loadVisible(id, actor, { allowArchived: true });
+    if (!project.deletedAt) {
+      throw new ConflictException('That project is not archived.');
+    }
+
+    const restored = await this.prisma.project.update({
+      where: { id },
+      data: { deletedAt: null, status: 'ON_HOLD' },
+      ...projectShape,
+    });
+
+    await this.audit.record({
+      actorId: actor.id,
+      action: 'project.restore',
+      entity: 'Project',
+      entityId: id,
+      summary: `${actor.name} restored ${project.code} — ${project.name}`,
+      request,
+    });
+
+    return this.withMoneyVisibility(toProjectDetail(restored), actor);
+  }
+
   // --- milestones --------------------------------------------------------
 
   async addMilestone(

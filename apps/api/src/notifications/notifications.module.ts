@@ -6,6 +6,7 @@ import type {
   NotificationSummary,
 } from '@pm-desk/types';
 
+import { BudgetModule } from '../budget/budget.module';
 import { CurrentUser, RequireCapabilities } from '../common/decorators';
 import type { RequestUser } from '../common/request-user';
 import { DashboardService } from './dashboard.service';
@@ -83,6 +84,7 @@ export class NotificationsController {
 }
 
 @Module({
+  imports: [BudgetModule],
   controllers: [DashboardController, NotificationsController],
   providers: [DashboardService, NotificationsService, SweepService, SchedulerService],
 })

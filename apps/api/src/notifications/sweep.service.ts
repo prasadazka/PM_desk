@@ -178,7 +178,7 @@ export class SweepService {
         kind: 'TICKET_AGING',
         title: `${number} has been open ${age} ${plural(age, 'day')}`,
         body: `${ticket.title} — ${ticket.project.name}.`,
-        href: `/tickets?ticket=${ticket.id}`,
+        href: `/tickets/${ticket.id}`,
         entity: 'Ticket',
         entityId: ticket.id,
       });

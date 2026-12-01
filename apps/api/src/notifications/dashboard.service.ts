@@ -23,6 +23,7 @@ import {
 } from '@pm-desk/types';
 import type { Prisma } from '@prisma/client';
 
+import { BudgetService } from '../budget/budget.service';
 import type { RequestUser } from '../common/request-user';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -50,7 +51,10 @@ const HEALTH_ORDER: Record<ProjectHealth, number> = {
  */
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly budget: BudgetService,
+  ) {}
 
   async summary(actor: RequestUser, now = new Date()): Promise<DashboardSummary> {
     const portfolio = actor.capabilities.includes('project.read.all');
@@ -236,7 +240,7 @@ export class DashboardService {
         ? await this.maintenance(projectIds, now)
         : null,
       money: actor.capabilities.includes('budget.view')
-        ? await this.money(projectIds, now)
+        ? await this.money(projectIds, actor, now)
         : null,
     };
   }
@@ -327,6 +331,7 @@ export class DashboardService {
 
   private async money(
     projectIds: string[],
+    actor: RequestUser,
     now: Date,
   ): Promise<NonNullable<DashboardSummary['money']>> {
     const invoices = await this.prisma.invoice.findMany({
@@ -347,6 +352,18 @@ export class DashboardService {
 
     const total = (i: { amountMinor: number; taxMinor: number }) => i.amountMinor + i.taxMinor;
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    /**
+     * Asked of the budget rollup rather than worked out here. The figure has
+     * been wrong twice already — once subtracting every invoice on the
+     * project, once counting tax as if it had paid for the work — and a
+     * second copy of the rule is how that happens a third time.
+     */
+    const budgets = await this.budget.summaries(undefined, actor);
+    const unbilledOverageMinor = budgets.reduce(
+      (sum, row) => sum + row.unbilledOverageMinor,
+      0,
+    );
 
     const raised = invoices.filter((i) => i.status === 'RAISED');
     const overdueRows: DashboardInvoiceRow[] = raised
@@ -374,6 +391,7 @@ export class DashboardService {
       receivedThisMonthMinor: invoices
         .filter((i) => i.status === 'PAID' && i.paidOn !== null && i.paidOn >= monthStart)
         .reduce((sum, i) => sum + total(i), 0),
+      unbilledOverageMinor,
       currency: invoices[0]?.currency ?? 'INR',
       overdueInvoices: overdueRows.slice(0, DASHBOARD_LIST_LIMIT),
     };
