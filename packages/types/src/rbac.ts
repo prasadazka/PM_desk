@@ -110,7 +110,8 @@ const MANAGER_CAPS: Capability[] = [
   'budget.view',
   'ticket.log_for_client',
   'ticket.close',
-  'link.manage',
+  // `link.manage` already comes through MEMBER_CAPS; what a manager adds is
+  // being allowed to see and restrict the sensitive ones.
   'credential.view',
   'amc.read',
   'amc.manage',

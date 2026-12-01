@@ -1,217 +1,515 @@
-import type { TeamSummary, UserSummary } from '@pm-desk/types';
-import { ROLE_LABELS } from '@pm-desk/types';
+import type {
+  DashboardCheckRow,
+  DashboardContractRow,
+  DashboardInvoiceRow,
+  DashboardMilestoneRow,
+  DashboardSummary,
+  DashboardTicketRow,
+} from '@pm-desk/types';
+import { PROJECT_HEALTHS, ROLE_LABELS, formatMinor } from '@pm-desk/types';
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { PageHeader } from '../components/AppShell';
+import { HealthBadge, ProgressBar } from '../components/HealthBadge';
+import { Spinner } from '../components/Spinner';
+import { TicketAge } from '../components/TicketBadges';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { formatDay } from '../lib/format';
 
 /**
- * Deliberately thin. Auth, people and teams are what exists so far, so this
- * shows those and says plainly what has not been built — no placeholder charts
- * standing in for data that does not exist yet.
+ * What needs attention, for whoever is looking.
+ *
+ * The server decides what goes on it: each section comes back `null` when the
+ * person may not see it, so there is no capability logic here deciding what to
+ * hide — which is the only way the two can't drift apart.
+ *
+ * Nothing on this page is a placeholder. An empty list says so in words,
+ * because "nothing overdue" is worth reading and a chart of nothing is not.
  */
 export function DashboardPage() {
-  const { user, can } = useAuth();
+  const { user } = useAuth();
 
-  const usersQuery = useQuery({
-    queryKey: ['users', 'active'],
-    queryFn: () => api<UserSummary[]>('/users?status=active'),
-    enabled: can('user.read'),
+  const dashboard = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => api<DashboardSummary>('/dashboard'),
   });
 
-  const teamsQuery = useQuery({
-    queryKey: ['teams'],
-    queryFn: () => api<TeamSummary[]>('/teams'),
-    enabled: can('team.read'),
-  });
-
-  const pendingPasswords = (usersQuery.data ?? []).filter(
-    (row) => row.mustChangePassword,
-  ).length;
+  const data = dashboard.data;
 
   return (
     <>
       <PageHeader
         title={`Hello, ${user?.name.split(' ')[0] ?? ''}`}
-        subtitle={user ? `Signed in as ${ROLE_LABELS[user.role]}` : undefined}
+        subtitle={
+          user
+            ? `${ROLE_LABELS[user.role]} · ${
+                data?.scope === 'own' ? 'your projects' : 'the whole portfolio'
+              }`
+            : undefined
+        }
       />
 
       <div className="space-y-4 px-4 pt-4 lg:px-6">
-        {can('user.read') ? (
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <Stat
-              label="Active people"
-              value={usersQuery.data?.length}
-              loading={usersQuery.isPending}
-            />
-            <Stat
-              label="Teams"
-              value={teamsQuery.data?.length}
-              loading={teamsQuery.isPending}
-            />
-            <Stat
-              label="Password pending"
-              value={pendingPasswords}
-              loading={usersQuery.isPending}
-              tone={pendingPasswords > 0 ? 'warn' : undefined}
-            />
-            <Stat label="Your teams" value={user?.teams.length ?? 0} />
+        {dashboard.isPending ? (
+          <div className="flex justify-center py-16 text-muted">
+            <Spinner className="h-6 w-6" />
           </div>
         ) : null}
 
-        {user && user.teams.length > 0 ? (
+        {dashboard.isError ? (
           <section className="card p-4">
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
-              You are in
-            </h2>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {user.teams.map((team) => (
-                <span
-                  key={team.id}
-                  className="rounded-full bg-accent-soft px-3 py-1.5 text-[11px] font-semibold text-accent-strong"
-                >
-                  {team.name}
-                  {team.isLead ? ' · lead' : ''}
-                </span>
-              ))}
-            </div>
+            <p className="text-sm font-medium text-muted">
+              Could not load the dashboard just now. Everything else still works — try
+              reloading.
+            </p>
           </section>
         ) : null}
 
-        <section className="card p-4">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
-            What is built so far
-          </h2>
-          <ul className="mt-3 space-y-2 text-[13px] font-medium">
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              Sign-in, session handling and role-based access
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('user.read') ? (
-                <Link to="/people" className="font-semibold text-accent">
-                  People and logins
-                </Link>
+        {data ? (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+              <Stat
+                label={data.scope === 'own' ? 'Your projects' : 'Active projects'}
+                value={String(data.delivery.activeProjects)}
+                to="/projects"
+              />
+              <Stat
+                label="Milestones overdue"
+                value={String(data.delivery.milestonesOverdue.length)}
+                tone={data.delivery.milestonesOverdue.length > 0 ? 'bad' : undefined}
+              />
+              <Stat
+                label="Open tickets"
+                value={String(data.tickets.open)}
+                hint={data.tickets.mine > 0 ? `${data.tickets.mine} yours` : undefined}
+                to="/tickets"
+              />
+              {data.money ? (
+                <Stat
+                  label="Overdue to collect"
+                  value={formatMinor(data.money.overdueMinor, data.money.currency)}
+                  tone={data.money.overdueMinor > 0 ? 'bad' : undefined}
+                  to="/budget"
+                />
               ) : (
-                'People and logins'
+                <Stat
+                  label="Tickets sitting longest"
+                  value={String(data.tickets.byBucket.stale)}
+                  tone={data.tickets.byBucket.stale > 0 ? 'warn' : undefined}
+                />
               )}
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('team.read') ? (
-                <Link to="/teams" className="font-semibold text-accent">
-                  Teams
-                </Link>
-              ) : (
-                'Teams'
-              )}
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('client.read') ? (
-                <Link to="/clients" className="font-semibold text-accent">
-                  Clients and contacts
-                </Link>
-              ) : (
-                'Clients and contacts'
-              )}
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('project.read.own') ? (
-                <Link to="/projects" className="font-semibold text-accent">
-                  Projects, milestones and tags
-                </Link>
-              ) : (
-                'Projects, milestones and tags'
-              )}
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('ticket.read') ? (
-                <Link to="/tickets" className="font-semibold text-accent">
-                  Tickets, including client requests
-                </Link>
-              ) : (
-                'Tickets, including client requests'
-              )}
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('budget.view') ? (
-                <Link to="/budget" className="font-semibold text-accent">
-                  Budget, costs and invoices
-                </Link>
-              ) : (
-                'Budget, costs and invoices'
-              )}
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done /> Notes, links and files
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Tick done />
-              {can('amc.read') ? (
-                <Link to="/maintenance" className="font-semibold text-accent">
-                  Maintenance contracts and checks
-                </Link>
-              ) : (
-                'Maintenance contracts and checks'
-              )}
-            </li>
-            <li className="flex items-center gap-2.5 text-muted">
-              <Tick /> Dashboards, reports and the nightly sweep
-            </li>
-          </ul>
-        </section>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+              <Panel
+                title="Needs a look"
+                hint="Worst first"
+                action={{ to: '/projects', label: 'All projects' }}
+                empty="Every project is on track."
+                isEmpty={data.delivery.attention.length === 0}
+              >
+                <ul className="divide-y divide-hairline">
+                  {data.delivery.attention.map((project) => (
+                    <li key={project.id} className="px-4 py-3">
+                      <Link to={`/projects/${project.id}`} className="block">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="tnum text-[11px] font-bold text-muted">
+                            {project.code}
+                          </span>
+                          <HealthBadge health={project.health} />
+                          {project.slipDays > 0 ? (
+                            <span className="tnum text-[11px] font-semibold text-bad-ink">
+                              {project.slipDays}d slip
+                            </span>
+                          ) : null}
+                          <span className="tnum ml-auto text-[11px] font-semibold text-muted">
+                            {project.progress}%
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-[13px] font-semibold">{project.name}</p>
+                        <ProgressBar
+                          value={project.progress}
+                          health={project.health}
+                          className="mt-2"
+                        />
+                        <p className="mt-1.5 text-[11px] font-medium text-muted">
+                          Due {formatDay(project.plannedEndDate)}
+                          {project.openTicketCount > 0
+                            ? ` · ${project.openTicketCount} open ${
+                                project.openTicketCount === 1 ? 'ticket' : 'tickets'
+                              }`
+                            : ''}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+
+              <Panel
+                title="Milestones overdue"
+                hint={
+                  data.delivery.milestonesDueSoon.length > 0
+                    ? `${data.delivery.milestonesDueSoon.length} more due within a week`
+                    : undefined
+                }
+                empty="Nothing overdue."
+                isEmpty={data.delivery.milestonesOverdue.length === 0}
+              >
+                <MilestoneList rows={data.delivery.milestonesOverdue} />
+                {data.delivery.milestonesDueSoon.length > 0 ? (
+                  <>
+                    <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+                      Due within a week
+                    </p>
+                    <MilestoneList rows={data.delivery.milestonesDueSoon} />
+                  </>
+                ) : null}
+              </Panel>
+
+              <Panel
+                title="Tickets sitting longest"
+                hint={`${data.tickets.byBucket.fresh} fresh · ${data.tickets.byBucket.aging} aging · ${data.tickets.byBucket.stale} over a week`}
+                action={{ to: '/tickets', label: 'All tickets' }}
+                empty="No open tickets."
+                isEmpty={data.tickets.oldest.length === 0}
+              >
+                <ul className="divide-y divide-hairline">
+                  {data.tickets.oldest.map((ticket) => (
+                    <TicketRow key={ticket.id} ticket={ticket} />
+                  ))}
+                </ul>
+              </Panel>
+
+              {data.maintenance ? (
+                <Panel
+                  title="Maintenance"
+                  action={{ to: '/maintenance', label: 'All maintenance' }}
+                  empty="Nothing due in the next week, and no contract ending this month."
+                  isEmpty={
+                    data.maintenance.checksOverdue.length === 0 &&
+                    data.maintenance.checksDueSoon.length === 0 &&
+                    data.maintenance.contractsExpiring.length === 0
+                  }
+                >
+                  <CheckList rows={data.maintenance.checksOverdue} heading="Overdue" />
+                  <CheckList rows={data.maintenance.checksDueSoon} heading="Due within a week" />
+                  <ContractList rows={data.maintenance.contractsExpiring} />
+                </Panel>
+              ) : null}
+
+              {data.money ? (
+                <Panel
+                  title="Money"
+                  action={{ to: '/budget', label: 'Budget' }}
+                  isEmpty={false}
+                >
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3">
+                    <Figure
+                      label="Raised, awaiting payment"
+                      value={formatMinor(data.money.outstandingMinor, data.money.currency)}
+                    />
+                    <Figure
+                      label="Of that, overdue"
+                      value={formatMinor(data.money.overdueMinor, data.money.currency)}
+                      tone={data.money.overdueMinor > 0 ? 'bad' : undefined}
+                    />
+                    <Figure
+                      label="Received this month"
+                      value={formatMinor(data.money.receivedThisMonthMinor, data.money.currency)}
+                    />
+                    <Figure
+                      label="Still in draft, not sent"
+                      value={formatMinor(data.money.draftedMinor, data.money.currency)}
+                      tone={data.money.draftedMinor > 0 ? 'warn' : undefined}
+                    />
+                  </div>
+
+                  {data.money.overdueInvoices.length > 0 ? (
+                    <>
+                      <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+                        Overdue invoices
+                      </p>
+                      <ul className="divide-y divide-hairline">
+                        {data.money.overdueInvoices.map((invoice) => (
+                          <InvoiceRow key={invoice.id} invoice={invoice} />
+                        ))}
+                      </ul>
+                    </>
+                  ) : null}
+                </Panel>
+              ) : null}
+
+              <Panel title="Project health" hint="Across what you can see" isEmpty={false}>
+                <ul className="divide-y divide-hairline">
+                  {PROJECT_HEALTHS.filter((health) => data.delivery.byHealth[health] > 0).map(
+                    (health) => (
+                      <li
+                        key={health}
+                        className="flex items-center gap-3 px-4 py-2.5 text-[13px] font-medium"
+                      >
+                        <HealthBadge health={health} />
+                        <span className="tnum ml-auto font-bold">
+                          {data.delivery.byHealth[health]}
+                        </span>
+                      </li>
+                    ),
+                  )}
+                  {PROJECT_HEALTHS.every((health) => data.delivery.byHealth[health] === 0) ? (
+                    <li className="px-4 py-6 text-center text-sm font-medium text-muted">
+                      No projects yet.
+                    </li>
+                  ) : null}
+                </ul>
+              </Panel>
+            </div>
+
+            <p className="pb-2 text-center text-[11px] font-medium text-muted">
+              Worked out when this page loaded. Notices about overdue work are raised
+              overnight and turn up on the bell.
+            </p>
+          </>
+        ) : null}
       </div>
     </>
+  );
+}
+
+// --- the pieces -----------------------------------------------------------
+
+function MilestoneList({ rows }: { rows: DashboardMilestoneRow[] }) {
+  if (rows.length === 0) return null;
+
+  return (
+    <ul className="divide-y divide-hairline">
+      {rows.map((milestone) => (
+        <li key={milestone.id} className="px-4 py-2.5">
+          <Link to={`/projects/${milestone.project.id}`} className="block">
+            <div className="flex items-start gap-2">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+                {milestone.title}
+              </span>
+              <span
+                className={`tnum shrink-0 text-[11px] font-bold ${
+                  milestone.daysOverdue > 0 ? 'text-bad-ink' : 'text-muted'
+                }`}
+              >
+                {milestone.daysOverdue > 0
+                  ? `${milestone.daysOverdue}d late`
+                  : formatDay(milestone.dueDate)}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] font-medium text-muted">
+              {milestone.project.code}
+              {milestone.owner ? ` · ${milestone.owner.name}` : ' · nobody assigned'}
+            </p>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TicketRow({ ticket }: { ticket: DashboardTicketRow }) {
+  return (
+    <li className="px-4 py-2.5">
+      <Link to={`/tickets?ticket=${ticket.id}`} className="block">
+        <div className="flex items-start gap-2">
+          <span className="tnum shrink-0 text-[11px] font-bold text-muted">{ticket.number}</span>
+          <span className="ml-auto shrink-0">
+            <TicketAge days={ticket.ageDays} bucket={ticket.ageBucket} />
+          </span>
+        </div>
+        <p className="mt-0.5 truncate text-[13px] font-semibold">{ticket.title}</p>
+        <p className="mt-0.5 text-[11px] font-medium text-muted">
+          {ticket.assignee ? ticket.assignee.name : 'Nobody assigned'}
+        </p>
+      </Link>
+    </li>
+  );
+}
+
+function CheckList({ rows, heading }: { rows: DashboardCheckRow[]; heading: string }) {
+  if (rows.length === 0) return null;
+
+  return (
+    <>
+      <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+        {heading}
+      </p>
+      <ul className="divide-y divide-hairline">
+        {rows.map((check) => (
+          <li key={check.id} className="flex items-center gap-2 px-4 py-2.5">
+            <Link to="/maintenance" className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold">{check.label}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">{check.project.code}</p>
+            </Link>
+            <span
+              className={`tnum shrink-0 text-[11px] font-bold ${
+                check.isOverdue ? 'text-bad-ink' : 'text-muted'
+              }`}
+            >
+              {check.isOverdue ? `${check.daysOverdue}d late` : formatDay(check.dueAt)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ContractList({ rows }: { rows: DashboardContractRow[] }) {
+  if (rows.length === 0) return null;
+
+  return (
+    <>
+      <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+        Contracts ending
+      </p>
+      <ul className="divide-y divide-hairline">
+        {rows.map((contract) => (
+          <li key={contract.id} className="flex items-center gap-2 px-4 py-2.5">
+            <Link to="/maintenance" className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold">{contract.label}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">
+                {contract.project.code} · ends {formatDay(contract.periodEnd)}
+              </p>
+            </Link>
+            {/* A renewal already in place is the answer to "ending soon", so
+                say so rather than leaving it looking like a job to do. */}
+            {contract.hasSuccessor ? (
+              <span className="chip bg-ok-soft text-ok-ink">Renewed</span>
+            ) : (
+              <span className="tnum shrink-0 text-[11px] font-bold text-warn-ink">
+                {contract.daysLeft}d left
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function InvoiceRow({ invoice }: { invoice: DashboardInvoiceRow }) {
+  return (
+    <li className="px-4 py-2.5">
+      <Link to="/budget" className="block">
+        <div className="flex items-start gap-2">
+          <span className="tnum shrink-0 text-[11px] font-bold text-muted">{invoice.number}</span>
+          <span className="tnum ml-auto shrink-0 text-[13px] font-bold">
+            {formatMinor(invoice.totalMinor, invoice.currency)}
+          </span>
+        </div>
+        <p className="mt-0.5 truncate text-[11px] font-medium text-muted">
+          {invoice.client} · {invoice.project.code} ·{' '}
+          <span className="font-bold text-bad-ink">{invoice.daysOverdue}d overdue</span>
+        </p>
+      </Link>
+    </li>
   );
 }
 
 function Stat({
   label,
   value,
-  loading,
+  hint,
+  tone,
+  to,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: 'bad' | 'warn';
+  to?: string;
+}) {
+  const body = (
+    <>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.6px] text-muted">{label}</p>
+      <p
+        className={`tnum mt-1.5 text-2xl font-bold -tracking-[0.8px] ${
+          tone === 'bad' ? 'text-bad-ink' : tone === 'warn' ? 'text-warn-ink' : ''
+        }`}
+      >
+        {value}
+      </p>
+      <p className="mt-0.5 h-4 text-[11px] font-medium text-muted">{hint ?? ''}</p>
+    </>
+  );
+
+  return to ? (
+    <Link to={to} className="card p-4 transition-colors hover:border-accent">
+      {body}
+    </Link>
+  ) : (
+    <div className="card p-4">{body}</div>
+  );
+}
+
+function Figure({
+  label,
+  value,
   tone,
 }: {
   label: string;
-  value?: number;
-  loading?: boolean;
-  tone?: 'warn';
+  value: string;
+  tone?: 'bad' | 'warn';
 }) {
   return (
-    <div className="card p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.6px] text-muted">
-        {label}
-      </p>
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted">{label}</p>
       <p
-        className={`tnum mt-1.5 text-2xl font-bold -tracking-[0.8px] ${
-          tone === 'warn' ? 'text-warn-ink' : ''
+        className={`tnum mt-1 text-[15px] font-bold ${
+          tone === 'bad' ? 'text-bad-ink' : tone === 'warn' ? 'text-warn-ink' : ''
         }`}
       >
-        {loading ? '—' : (value ?? 0)}
+        {value}
       </p>
     </div>
   );
 }
 
-function Tick({ done = false }: { done?: boolean }) {
+function Panel({
+  title,
+  hint,
+  action,
+  children,
+  empty,
+  isEmpty,
+}: {
+  title: string;
+  hint?: string;
+  action?: { to: string; label: string };
+  children: ReactNode;
+  empty?: string;
+  isEmpty: boolean;
+}) {
   return (
-    <span
-      className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full ${
-        done ? 'bg-ok-soft text-ok-ink' : 'border border-line text-line'
-      }`}
-      aria-hidden="true"
-    >
-      {done ? (
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 13l4 4L19 7" />
-        </svg>
-      ) : null}
-    </span>
+    <section className="card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+        <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">{title}</h2>
+        {hint ? <span className="text-[11px] font-medium text-muted">{hint}</span> : null}
+        {action ? (
+          <Link
+            to={action.to}
+            className="ml-auto text-[11px] font-semibold text-accent hover:underline"
+          >
+            {action.label}
+          </Link>
+        ) : null}
+      </div>
+
+      {isEmpty ? (
+        <p className="px-4 py-8 text-center text-sm font-medium text-muted">
+          {empty ?? 'Nothing here.'}
+        </p>
+      ) : (
+        children
+      )}
+    </section>
   );
 }
+

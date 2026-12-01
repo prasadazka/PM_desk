@@ -147,3 +147,24 @@ export const AlertIcon = (p: IconProps) => (
     <circle cx="12" cy="12" r="9" />
   </svg>
 );
+
+export const BellIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6" />
+    <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+  </svg>
+);
+
+export const ClockIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
+export const TrendIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 17l6-6 4 4 7-7" />
+    <path d="M14 8h6v6" />
+  </svg>
+);

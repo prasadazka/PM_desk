@@ -6,3 +6,4 @@ export * from './tickets';
 export * from './maintenance';
 export * from './budget';
 export * from './workspace';
+export * from './notifications';

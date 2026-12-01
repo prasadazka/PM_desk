@@ -16,7 +16,7 @@ test.describe('What each role sees', () => {
     });
 
     await signIn(page, member.email, member.password);
-    await expect(page.getByText('Signed in as Team member')).toBeVisible();
+    await expect(page.getByText('Team member · your projects')).toBeVisible();
 
     // Both sections are readable, so both are in the nav.
     const nav = navSurface(page);
@@ -58,7 +58,7 @@ test.describe('What each role sees', () => {
     });
 
     await signIn(page, manager.email, manager.password);
-    await expect(page.getByText('Signed in as Manager')).toBeVisible();
+    await expect(page.getByText('Manager · the whole portfolio')).toBeVisible();
 
     await page.goto('/people');
     await page.getByRole('button', { name: 'New login' }).click();
@@ -148,7 +148,7 @@ test.describe('What each role sees', () => {
     });
 
     await signIn(page, finance.email, finance.password);
-    await expect(page.getByText('Signed in as Finance')).toBeVisible();
+    await expect(page.getByText('Finance · the whole portfolio')).toBeVisible();
 
     await page.goto('/people');
     await expect(page.getByRole('button', { name: 'New login' })).toHaveCount(0);

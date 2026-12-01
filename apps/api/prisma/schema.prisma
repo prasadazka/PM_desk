@@ -57,6 +57,7 @@ model User {
   authoredNotes   ProjectNote[]   @relation("NoteAuthor")
   uploadedFiles   Attachment[]    @relation("FileUploadedBy")
   assignedTickets Ticket[]        @relation("TicketAssignee")
+  notifications   Notification[]
 
   @@index([role])
   @@index([isActive])
@@ -653,4 +654,39 @@ model Attachment {
   @@index([ticketId])
   @@index([noteId])
   @@index([deletedAt])
+}
+
+/// An in-app notice for one person. Nothing is emailed: everyone here signs
+/// in daily, and an SMTP account would mean credentials to hold and
+/// deliverability to watch for a message they will see anyway.
+///
+/// Raised by the nightly sweep, which runs over and over against the same
+/// facts — so `dedupeKey` holds what the notice is about and is unique per
+/// person. A milestone that stays overdue is mentioned once, not every night.
+model Notification {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  kind  String
+  title String
+  body  String
+
+  /// Where tapping it goes, as an app path.
+  href String
+
+  /// What it is about, for the dedupe key and for clearing notices that stop
+  /// applying — a milestone finished, an invoice paid.
+  entity   String
+  entityId String
+
+  /// `kind:entityId`. Unique per person, so the sweep is idempotent.
+  dedupeKey String
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+  @@index([entity, entityId])
 }

@@ -8,13 +8,23 @@ test.describe('People', () => {
   const name = `UI Member ${Date.now().toString(36)}`;
   const email = uniqueEmail('ui.member');
 
-  test('the dashboard shows what is actually built', async ({ page }) => {
+  test('the dashboard leads with what needs attention', async ({ page }) => {
     await signInAsAdmin(page);
 
-    await expect(page.getByText('Active people')).toBeVisible();
-    await expect(page.getByText('Teams', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Password pending')).toBeVisible();
-    await expect(page.getByText('What is built so far')).toBeVisible();
+    // The panels an admin should get. What is in them depends on the data,
+    // so this checks the page is the real rollup rather than its contents.
+    for (const panel of [
+      'Needs a look',
+      'Milestones overdue',
+      'Tickets sitting longest',
+      'Maintenance',
+      'Money',
+      'Project health',
+    ]) {
+      await expect(page.getByRole('heading', { name: panel, exact: true })).toBeVisible();
+    }
+
+    await expect(page.getByRole('button', { name: /^Notifications,/ })).toBeVisible();
   });
 
   test('the people list opens from the sidebar', async ({ page }) => {

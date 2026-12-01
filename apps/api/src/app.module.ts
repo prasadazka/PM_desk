@@ -9,6 +9,7 @@ import { ClientsModule } from './clients/clients.module';
 import { CapabilityGuard } from './common/capability.guard';
 import { CommonModule } from './common/common.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ProjectsModule } from './projects/projects.module';
 import { TagsModule } from './tags/tags.module';
 import { TicketsModule } from './tickets/tickets.module';
@@ -39,6 +40,7 @@ import { UsersModule } from './users/users.module';
     MaintenanceModule,
     BudgetModule,
     WorkspaceModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

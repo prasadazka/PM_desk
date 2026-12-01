@@ -3,6 +3,7 @@ import { ROLE_LABELS } from '@pm-desk/types';
 import { NavLink, Outlet } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+import { NotificationBell } from './NotificationBell';
 import {
   BriefcaseIcon,
   FolderIcon,
@@ -75,6 +76,7 @@ export function AppShell() {
             {user ? `${user.name} · ${ROLE_LABELS[user.role]}` : ''}
           </p>
         </div>
+        <NotificationBell />
         <button
           type="button"
           onClick={() => void logout()}
@@ -91,9 +93,12 @@ export function AppShell() {
           data-testid="sidebar"
           className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-4 lg:flex"
         >
-          <p className="px-3 pb-5 font-display text-[18px] font-bold -tracking-[0.3px]">
-            PM Desk
-          </p>
+          <div className="flex items-center gap-2 px-3 pb-5">
+            <p className="flex-1 font-display text-[18px] font-bold -tracking-[0.3px]">
+              PM Desk
+            </p>
+            <NotificationBell />
+          </div>
 
           <nav className="flex flex-col gap-0.5">
             {items.map((item) => (

@@ -83,7 +83,7 @@ test.describe('Sign-in', () => {
   test('a correct password signs the admin in', async ({ page }) => {
     await signInAsAdmin(page);
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText('Signed in as Admin')).toBeVisible();
+    await expect(page.getByText('Admin · the whole portfolio')).toBeVisible();
   });
 
   test('the session survives a page reload', async ({ page }) => {
@@ -140,7 +140,7 @@ test.describe('Sign-in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText('Signed in as Admin')).toBeVisible();
+    await expect(page.getByText('Admin · the whole portfolio')).toBeVisible();
   });
 
   test('signing out ends the session and relocks the app', async ({ page }) => {
