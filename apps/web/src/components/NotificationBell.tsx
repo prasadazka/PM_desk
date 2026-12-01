@@ -81,7 +81,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
             // Decorative: the count is already in the button's label, so a
             // screen reader is not told it twice.
             aria-hidden
-            className="tnum absolute right-0.5 top-0.5 min-w-[17px] rounded-full bg-bad px-1 text-[10px] font-bold leading-[17px] text-white"
+            className="tnum absolute right-0.5 top-0.5 min-w-[17px] rounded-full bg-bad px-1 text-[12px] font-bold leading-[17px] text-white"
           >
             {unreadLabel(unread)}
           </span>
@@ -126,7 +126,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
         }
       >
         {sweep.isSuccess && !sweep.isPending ? (
-          <p className="mb-2 rounded-field bg-canvas px-3 py-2 text-[11px] font-medium text-muted">
+          <p className="mb-2 rounded-field bg-canvas px-3 py-2 text-[12px] font-medium text-muted">
             {sweep.data?.raised === 0 && sweep.data?.cleared === 0
               ? 'Checked just now — nothing has changed.'
               : `Checked just now — ${sweep.data?.raised ?? 0} raised, ${
@@ -136,7 +136,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
         ) : null}
 
         {sweep.isError ? (
-          <p className="mb-2 rounded-field bg-bad-soft px-3 py-2 text-[11px] font-medium text-bad-ink">
+          <p className="mb-2 rounded-field bg-bad-soft px-3 py-2 text-[12px] font-medium text-bad-ink">
             That check could not run.
           </p>
         ) : null}
@@ -186,8 +186,8 @@ export function NotificationBell({ className = '' }: { className?: string }) {
                       {notice.title}
                       {notice.isRead ? null : <span className="sr-only"> (unread)</span>}
                     </p>
-                    <p className="mt-0.5 text-[11px] font-medium text-muted">{notice.body}</p>
-                    <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.4px] text-muted">
+                    <p className="mt-0.5 text-[12px] font-medium text-muted">{notice.body}</p>
+                    <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.4px] text-muted">
                       {NOTIFICATION_KIND_LABELS[notice.kind]} · {formatDateTime(notice.createdAt)}
                     </p>
                   </div>

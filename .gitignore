@@ -39,3 +39,8 @@ test-results/
 playwright-report/
 blob-report/
 .playwright/
+
+# Local test database and uploads, written by the e2e suite.
+apps/api/prisma/pm-desk-test.db*
+apps/api/storage-test/
+apps/api/dist-test/

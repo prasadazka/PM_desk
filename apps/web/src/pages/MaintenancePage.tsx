@@ -183,7 +183,7 @@ export function MaintenancePage() {
                 {contract.autoRenew ? (
                   <span className="chip bg-hold-soft text-hold-ink">Auto-renews</span>
                 ) : null}
-                <span className="ml-auto text-[11px] font-medium text-muted">
+                <span className="ml-auto text-[12px] font-medium text-muted">
                   {contract.daysToRenewal >= 0
                     ? `${contract.daysToRenewal}d to renewal`
                     : `ended ${-contract.daysToRenewal}d ago`}
@@ -193,7 +193,7 @@ export function MaintenancePage() {
               <h2 className="mt-2 text-[15px] font-semibold -tracking-[0.2px]">
                 {contract.client.name} · {contract.label}
               </h2>
-              <p className="mt-0.5 text-[11px] font-medium text-muted">
+              <p className="mt-0.5 text-[12px] font-medium text-muted">
                 <Link to={`/projects/${contract.project.id}`} className="text-accent hover:underline">
                   {contract.project.code}
                 </Link>{' '}
@@ -206,7 +206,7 @@ export function MaintenancePage() {
                   <span className="tnum text-lg font-bold -tracking-[0.4px]">
                     {formatMinutes(contract.consumedMinutes)}
                   </span>
-                  <span className="text-[11px] font-medium text-muted">
+                  <span className="text-[12px] font-medium text-muted">
                     of {contract.bundledMinutes > 0 ? formatMinutes(contract.bundledMinutes) : 'no bundle'}
                     {contract.bundledMinutes > 0 ? ` · ${contract.percentUsed}%` : ''}
                   </span>
@@ -229,14 +229,14 @@ export function MaintenancePage() {
                 ) : null}
 
                 {contract.isOverBundle ? (
-                  <p className="mt-1.5 text-[11px] font-semibold text-bad-ink">
+                  <p className="mt-1.5 text-[12px] font-semibold text-bad-ink">
                     {formatMinutes(contract.overageMinutes)} over the bundle
                     {contract.overageValueMinor !== null
                       ? ` · ${formatMinor(contract.overageValueMinor, contract.currency)} billable`
                       : ' · no overage rate set, so nothing is billed'}
                   </p>
                 ) : (
-                  <p className="mt-1.5 text-[11px] font-medium text-muted">
+                  <p className="mt-1.5 text-[12px] font-medium text-muted">
                     {contract.bundledMinutes > 0
                       ? `${formatMinutes(contract.remainingMinutes)} left`
                       : 'Time and materials'}
@@ -245,7 +245,7 @@ export function MaintenancePage() {
               </div>
 
               {contract.checksOverdue > 0 ? (
-                <p className="mt-2 text-[11px] font-semibold text-bad-ink">
+                <p className="mt-2 text-[12px] font-semibold text-bad-ink">
                   {contract.checksOverdue} check{contract.checksOverdue === 1 ? '' : 's'} overdue
                 </p>
               ) : null}
@@ -260,7 +260,7 @@ export function MaintenancePage() {
                     Edit
                   </button>
                   {contract.hasSuccessor ? (
-                    <span className="flex h-10 items-center text-[11px] font-medium text-muted">
+                    <span className="flex h-10 items-center text-[12px] font-medium text-muted">
                       Already renewed
                     </span>
                   ) : (
@@ -287,7 +287,7 @@ export function MaintenancePage() {
 
         <section className="card">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-            <h2 className="flex-1 text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+            <h2 className="flex-1 text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
               Recurring checks
             </h2>
             {overdueChecks.length > 0 ? (
@@ -346,7 +346,7 @@ export function MaintenancePage() {
                       </span>
                     </div>
                     <p
-                      className={`mt-1 text-[11px] font-medium ${
+                      className={`mt-1 text-[12px] font-medium ${
                         check.isOverdue
                           ? 'font-bold text-bad-ink'
                           : check.isDueSoon
@@ -519,7 +519,7 @@ function ContractSheet({
       footer={
         <div>
           {missing.length > 0 ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}
@@ -632,7 +632,7 @@ function ContractSheet({
               placeholder="40"
               aria-describedby="mc-hours-hint"
             />
-            <p id="mc-hours-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            <p id="mc-hours-hint" className="mt-1.5 text-[12px] font-medium text-muted">
               Leave blank for time and materials.
             </p>
           </div>
@@ -650,7 +650,7 @@ function ContractSheet({
               className="input mt-1.5 tnum"
               aria-describedby="mc-rate-hint"
             />
-            <p id="mc-rate-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            <p id="mc-rate-hint" className="mt-1.5 text-[12px] font-medium text-muted">
               Without this, overage shows as hours only and nothing is billed.
             </p>
           </div>
@@ -671,7 +671,7 @@ function ContractSheet({
               className="input mt-1.5 tnum"
               aria-describedby="mc-notice-hint"
             />
-            <p id="mc-notice-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            <p id="mc-notice-hint" className="mt-1.5 text-[12px] font-medium text-muted">
               How long before the end it starts showing as due.
             </p>
           </div>
@@ -773,7 +773,7 @@ function CheckSheet({
       footer={
         <div>
           {missing.length > 0 ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}
@@ -883,7 +883,7 @@ function CheckSheet({
             placeholder="one-off"
             aria-describedby="ck-interval-hint"
           />
-          <p id="ck-interval-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+          <p id="ck-interval-hint" className="mt-1.5 text-[12px] font-medium text-muted">
             Leave blank for a one-off, such as a certificate expiry. Completing a
             repeating check moves it on from today.
           </p>

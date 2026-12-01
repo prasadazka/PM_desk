@@ -129,7 +129,7 @@ export function ClientsPage() {
 
                 <dl className="mt-3 flex gap-5">
                   <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.5px] text-muted">
                       Projects
                     </dt>
                     <dd className="tnum text-lg font-bold -tracking-[0.4px]">
@@ -137,7 +137,7 @@ export function ClientsPage() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted">
+                    <dt className="text-[12px] font-semibold uppercase tracking-[0.5px] text-muted">
                       Open
                     </dt>
                     <dd className="tnum text-lg font-bold -tracking-[0.4px]">
@@ -357,7 +357,7 @@ function ClientSheet({
 
         <fieldset>
           <legend className="label">Contacts</legend>
-          <p className="mt-1 text-[11px] font-medium text-muted">
+          <p className="mt-1 text-[12px] font-medium text-muted">
             The primary contact is who client requests get logged against.
           </p>
 

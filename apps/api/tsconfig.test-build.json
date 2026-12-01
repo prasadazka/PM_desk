@@ -1,0 +1,13 @@
+{
+  // The e2e stack builds here, not into `dist`.
+  //
+  // Nest wipes its output directory before building, so sharing `dist` with
+  // the development server meant starting a test run pulled the running dev
+  // API out from under itself.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist-test",
+    "tsBuildInfoFile": "./dist-test/.tsbuildinfo"
+  },
+  "exclude": ["node_modules", "dist", "dist-test", "test", "**/*spec.ts", "scripts"]
+}

@@ -36,7 +36,7 @@
   }
 
   .label {
-    @apply block text-[11px] font-semibold text-muted tracking-[0.2px];
+    @apply block text-[12px] font-semibold text-muted tracking-[0.2px];
   }
 
   /* Marks a field the form will not submit without. */
@@ -74,7 +74,7 @@
   }
 
   .chip {
-    @apply inline-flex items-center rounded-chip px-2 py-1 text-[10px]
+    @apply inline-flex items-center rounded-chip px-2 py-1 text-[12px]
            font-bold uppercase tracking-[0.3px];
   }
 }

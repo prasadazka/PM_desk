@@ -68,8 +68,11 @@ test.describe('Layout', () => {
     if (isPhone) {
       await expect(tabbar).toBeVisible();
       await expect(sidebar).toBeHidden();
-      // The mobile header carries the sign-out action instead.
-      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      // Sign out is deliberately NOT in the header: it used to sit beside
+      // the bell at the same size, so a thumb could end the session by
+      // accident. It lives on Account, which More opens.
+      await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Notifications,/ })).toBeVisible();
       // Four tabs is what fits at 390px: the day-to-day destinations plus
       // More. Clients, People and Teams live behind More.
       await expect(tabbar.getByRole('link', { name: 'Projects' })).toBeVisible();

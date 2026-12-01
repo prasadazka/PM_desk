@@ -187,7 +187,7 @@ export function BudgetPage() {
               <div className="flex items-center gap-2">
                 <Link
                   to={`/projects/${row.projectId}`}
-                  className="min-w-0 flex-1 truncate text-[11px] font-semibold text-accent hover:underline"
+                  className="min-w-0 flex-1 truncate text-[12px] font-semibold text-accent hover:underline"
                 >
                   {row.code} · {row.client.name}
                 </Link>
@@ -203,7 +203,7 @@ export function BudgetPage() {
                 <span className="tnum text-lg font-bold -tracking-[0.4px]">
                   {formatMinor(row.spentMinor, row.currency)}
                 </span>
-                <span className="text-[11px] font-medium text-muted">
+                <span className="text-[12px] font-medium text-muted">
                   spent of{' '}
                   {row.allocatedMinor !== null
                     ? formatMinor(row.allocatedMinor, row.currency)
@@ -248,14 +248,14 @@ export function BudgetPage() {
 
               {/* The one line that ties maintenance to money. */}
               {row.draftedMinor > 0 ? (
-                <p className="mt-2 text-[11px] font-medium text-muted">
+                <p className="mt-2 text-[12px] font-medium text-muted">
                   {formatMinor(row.draftedMinor, row.currency)} still in draft, not yet
                   sent.
                 </p>
               ) : null}
 
               {row.unbilledOverageMinor > 0 ? (
-                <p className="mt-2.5 text-[11px] font-semibold text-warn-ink">
+                <p className="mt-2.5 text-[12px] font-semibold text-warn-ink">
                   {formatMinor(row.unbilledOverageMinor, row.currency)} of maintenance
                   overage looks uninvoiced.
                 </p>
@@ -266,7 +266,7 @@ export function BudgetPage() {
 
         <section className="card">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-            <h2 className="flex-1 text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+            <h2 className="flex-1 text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
               Invoices
             </h2>
             {(['open', 'overdue', 'settled', 'all'] as const).map((option) => (
@@ -300,7 +300,7 @@ export function BudgetPage() {
               {(invoices.data ?? []).map((invoice) => (
                 <li key={invoice.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="tnum text-[11px] font-semibold text-muted">
+                    <span className="tnum text-[12px] font-semibold text-muted">
                       {invoice.number}
                     </span>
                     <span className={`chip ${INVOICE_TONES[invoice.status]}`}>
@@ -317,7 +317,7 @@ export function BudgetPage() {
                   </div>
 
                   <p className="mt-1 text-[13px] font-semibold">{invoice.title}</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-muted">
+                  <p className="mt-0.5 text-[12px] font-medium text-muted">
                     {invoice.project.code} · {invoice.client.name}
                     {invoice.taxMinor > 0
                       ? ` · ${formatMinor(invoice.amountMinor, invoice.currency)} + ${formatMinor(invoice.taxMinor, invoice.currency)} tax`
@@ -386,7 +386,7 @@ export function BudgetPage() {
 
         <section className="card">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-            <h2 className="flex-1 text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+            <h2 className="flex-1 text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
               Costs
             </h2>
             {can('budget.manage') ? (
@@ -416,7 +416,7 @@ export function BudgetPage() {
                         {COST_CATEGORY_LABELS[cost.category]}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-muted">
+                    <p className="mt-0.5 text-[12px] font-medium text-muted">
                       {formatDay(cost.incurredOn)}
                       {cost.vendor ? ` · ${cost.vendor}` : ''}
                       {cost.recordedBy ? ` · recorded by ${cost.recordedBy.name}` : ''}
@@ -530,7 +530,7 @@ export function BudgetPage() {
             className="input mt-1.5"
             aria-describedby="pay-date-hint"
           />
-          <p id="pay-date-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+          <p id="pay-date-hint" className="mt-1.5 text-[12px] font-medium text-muted">
             Part payments are not recorded separately — this marks the whole
             invoice settled.
           </p>
@@ -556,7 +556,7 @@ export function BudgetPage() {
 function Figure({ label, value, tone }: { label: string; value: string; tone?: 'bad' }) {
   return (
     <div>
-      <dt className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted">
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.5px] text-muted">
         {label}
       </dt>
       <dd className={`tnum mt-0.5 text-[13px] font-semibold ${tone === 'bad' ? 'text-bad-ink' : ''}`}>
@@ -633,7 +633,7 @@ function CostSheet({
       footer={
         <div>
           {missing.length > 0 ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}
@@ -855,7 +855,7 @@ function InvoiceSheet({
       footer={
         <div>
           {missing.length > 0 ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}
@@ -972,7 +972,7 @@ function InvoiceSheet({
               className="input mt-1.5 tnum"
               aria-describedby="in-tax-hint"
             />
-            <p id="in-tax-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            <p id="in-tax-hint" className="mt-1.5 text-[12px] font-medium text-muted">
               Kept apart from the net, so GST does not have to be re-derived.
             </p>
           </div>

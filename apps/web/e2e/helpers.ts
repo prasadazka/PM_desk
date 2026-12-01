@@ -145,3 +145,24 @@ export async function seedReadyUser(
 
   return { ...user, password };
 }
+
+/**
+ * Signs out from wherever the current layout offers it.
+ *
+ * On desktop that is the sidebar; on a phone it is the Account page, because
+ * the header button was removed — it sat beside the bell at the same size,
+ * so a thumb could end the session by accident. Either way it now asks
+ * first, so this confirms.
+ */
+export async function signOut(page: Page): Promise<void> {
+  const sidebar = page.getByTestId('sidebar');
+  if (await sidebar.isVisible().catch(() => false)) {
+    await sidebar.getByRole('button', { name: 'Sign out' }).click();
+  } else {
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  }
+
+  await page.waitForURL(/\/login$/);
+}

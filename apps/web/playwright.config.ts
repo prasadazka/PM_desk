@@ -19,7 +19,8 @@ export default defineConfig({
   expect: { timeout: 7_000 },
 
   use: {
-    baseURL: 'http://localhost:5173',
+    // The test stack's own port, not the development one on 5173.
+    baseURL: 'http://localhost:5273',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // The one-time password panel offers a copy button; without this the
@@ -35,13 +36,32 @@ export default defineConfig({
     { name: 'small-phone', use: { ...devices['Pixel 5'], viewport: { width: 320, height: 568 } }, testMatch: /responsive\.spec\.ts/ },
   ],
 
-  webServer: {
-    // Starts both apps if they are not already up. The readiness probe watches
-    // the web port; the API comes up alongside it from the same script.
-    command: 'pnpm dev',
-    cwd: '../..',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
-    timeout: 180_000,
-  },
+  /**
+   * Its own stack, on its own ports, against its own database.
+   *
+   * The suite used to run against the development server, which meant every
+   * run wrote logins, projects and notices into the data someone was actually
+   * looking at, and used up project codes. Nothing here touches that.
+   */
+  webServer: [
+    {
+      command: 'node scripts/test-api.mjs',
+      cwd: '../api',
+      url: 'http://localhost:3100/api/v1/docs',
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'pipe',
+    },
+    {
+      command: 'pnpm exec vite',
+      cwd: '.',
+      url: 'http://localhost:5273',
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        PMDESK_WEB_PORT: '5273',
+        PMDESK_API_TARGET: 'http://localhost:3100',
+      },
+    },
+  ],
 });

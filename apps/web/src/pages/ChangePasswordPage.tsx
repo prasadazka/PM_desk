@@ -95,7 +95,7 @@ export function ChangePasswordPage() {
             />
             <p
               id="next-hint"
-              className={`mt-1.5 text-[11px] font-medium ${tooShort ? 'text-bad-ink' : 'text-muted'}`}
+              className={`mt-1.5 text-[12px] font-medium ${tooShort ? 'text-bad-ink' : 'text-muted'}`}
             >
               At least {PASSWORD_MIN_LENGTH} characters.
             </p>
@@ -114,7 +114,7 @@ export function ChangePasswordPage() {
               className="mt-1.5"
             />
             {mismatch ? (
-              <p className="mt-1.5 text-[11px] font-medium text-bad-ink">
+              <p className="mt-1.5 text-[12px] font-medium text-bad-ink">
                 These do not match.
               </p>
             ) : null}

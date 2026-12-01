@@ -168,3 +168,30 @@ export const TrendIcon = (p: IconProps) => (
     <path d="M14 8h6v6" />
   </svg>
 );
+
+/** One person, for People. The group below is Teams. */
+export const PersonIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </svg>
+);
+
+/** Three people, for Teams — not the document-looking list it used to be. */
+export const GroupIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3 19a6 6 0 0 1 12 0" />
+    <path d="M16 11a3 3 0 1 0 0-6" />
+    <path d="M17.5 19a5.5 5.5 0 0 0-2-4.3" />
+  </svg>
+);
+
+/** For "More", which used to borrow the key from Account and read as "password". */
+export const MoreIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="5" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.4" fill="currentColor" />
+  </svg>
+);

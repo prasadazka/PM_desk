@@ -330,7 +330,7 @@ function PersonCard({
               ? ` · ${person.teams.map((team) => team.name).join(', ')}`
               : ''}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-muted">
+          <p className="mt-1 text-[12px] font-medium text-muted">
             {person.lastLoginAt
               ? `Last signed in ${formatDateTime(person.lastLoginAt)}`
               : 'Never signed in'}
@@ -527,7 +527,7 @@ function CreateUserSheet({
             ))}
           </select>
           {options.length === 1 ? (
-            <p className="mt-1.5 text-[11px] font-medium text-muted">
+            <p className="mt-1.5 text-[12px] font-medium text-muted">
               Only an admin can create manager, finance or admin logins.
             </p>
           ) : null}

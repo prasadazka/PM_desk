@@ -5,9 +5,11 @@ import { Link } from 'react-router-dom';
 
 import { Alert } from '../components/Alert';
 import { PageHeader } from '../components/AppShell';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PasswordInput } from '../components/PasswordInput';
 import { RoleBadge } from '../components/RoleBadge';
 import { Spinner } from '../components/Spinner';
+import { SignOutIcon } from '../components/icons';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -19,12 +21,13 @@ import { useAuth } from '../lib/auth';
  * would have had to ask another admin to reset it for them.
  */
 export function AccountPage() {
-  const { user, changePassword, can } = useAuth();
+  const { user, changePassword, can, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const tooShort = newPassword.length > 0 && newPassword.length < PASSWORD_MIN_LENGTH;
@@ -72,14 +75,14 @@ export function AccountPage() {
               ? ` · ${user.teams.map((team) => team.name).join(', ')}`
               : ''}
           </p>
-          <p className="mt-2.5 text-[11px] font-medium text-muted">
+          <p className="mt-2.5 text-[12px] font-medium text-muted">
             Your role is {user ? ROLE_LABELS[user.role] : ''}. Only an admin can change it.
           </p>
         </section>
 
         {/* The phone tab bar only holds the main few, so the rest live here. */}
         <section className="card p-4 lg:hidden">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
             Elsewhere
           </h2>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -112,7 +115,7 @@ export function AccountPage() {
         </section>
 
         <form onSubmit={submit} className="card space-y-4 p-4" noValidate>
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
             Change your password
           </h2>
 
@@ -153,7 +156,7 @@ export function AccountPage() {
             />
             <p
               id="acc-next-hint"
-              className={`mt-1.5 text-[11px] font-medium ${tooShort ? 'text-bad-ink' : 'text-muted'}`}
+              className={`mt-1.5 text-[12px] font-medium ${tooShort ? 'text-bad-ink' : 'text-muted'}`}
             >
               At least {PASSWORD_MIN_LENGTH} characters, and not one you have used here before.
             </p>
@@ -172,7 +175,7 @@ export function AccountPage() {
               className="mt-1.5"
             />
             {mismatch ? (
-              <p className="mt-1.5 text-[11px] font-medium text-bad-ink">These do not match.</p>
+              <p className="mt-1.5 text-[12px] font-medium text-bad-ink">These do not match.</p>
             ) : null}
           </div>
 
@@ -185,7 +188,38 @@ export function AccountPage() {
             {busy ? 'Saving' : 'Change password'}
           </button>
         </form>
+
+        {/* The way out on a phone. It used to sit in the header beside the
+            bell, the same size and with no confirmation, so a thumb could
+            end the session by accident. Here it is deliberate. */}
+        <section className="card p-4">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
+            This device
+          </h2>
+          <p className="mt-2 text-[12px] font-medium text-muted">
+            Signing out ends this session on this device only. Anywhere else you
+            are signed in stays signed in.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSigningOut(true)}
+            className="btn-secondary mt-3 w-full sm:w-auto"
+          >
+            <SignOutIcon size={16} />
+            Sign out
+          </button>
+        </section>
       </div>
+
+      <ConfirmDialog
+        open={signingOut}
+        title="Sign out?"
+        description="You will need your password to get back in."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        onConfirm={() => void logout()}
+        onCancel={() => setSigningOut(false)}
+      />
     </>
   );
 }

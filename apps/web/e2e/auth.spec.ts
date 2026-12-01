@@ -1,13 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import {
-  ADMIN,
-  adminToken,
-  seedReadyUser,
-  seedUser,
-  signIn,
-  signInAsAdmin,
-} from './helpers';
+import { ADMIN, adminToken, seedReadyUser, seedUser, signIn, signInAsAdmin, signOut } from './helpers';
 
 test.describe('Sign-in', () => {
   test('an anonymous visitor is sent to the login page', async ({ page }) => {
@@ -130,7 +123,7 @@ test.describe('Sign-in', () => {
     await page.goto('/account');
     await expect(page.getByRole('heading', { name: 'Your account', level: 1 })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
 
     // Signing out used to leave "/account" filed as the intended page, so the
@@ -145,7 +138,7 @@ test.describe('Sign-in', () => {
 
   test('signing out ends the session and relocks the app', async ({ page }) => {
     await signInAsAdmin(page);
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
 
     await expect(page).toHaveURL(/\/login$/);
 
@@ -223,7 +216,7 @@ test.describe('Forced password change', () => {
     await expect(page).toHaveURL(/\/$/);
 
     // And the new password works on a fresh sign-in.
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
     await signIn(page, member.email, 'Chosen@Desk2026');
     await expect(page.getByRole('heading', { name: /^Hello,/ })).toBeVisible();

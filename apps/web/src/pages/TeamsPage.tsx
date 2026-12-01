@@ -300,7 +300,7 @@ function TeamSheet({
               </option>
             ))}
           </select>
-          <p className="mt-1.5 text-[11px] font-medium text-muted">
+          <p className="mt-1.5 text-[12px] font-medium text-muted">
             The lead is always counted as a member.
           </p>
         </div>
@@ -336,7 +336,7 @@ function TeamSheet({
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold">{person.name}</span>
-                      <span className="block truncate text-[11px] font-medium text-muted">
+                      <span className="block truncate text-[12px] font-medium text-muted">
                         {person.designation ?? person.email}
                       </span>
                     </span>

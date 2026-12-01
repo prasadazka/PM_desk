@@ -203,7 +203,7 @@ export function ProjectFormPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <section className="card space-y-4 p-4">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
             What and who
           </h2>
 
@@ -221,7 +221,7 @@ export function ProjectFormPage() {
                 aria-describedby={isNew ? 'pr-code-hint' : undefined}
               />
               {isNew ? (
-                <p id="pr-code-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+                <p id="pr-code-hint" className="mt-1.5 text-[12px] font-medium text-muted">
                   {nextCode.data
                     ? `Leave blank for ${nextCode.data.code}.`
                     : 'Leave blank to generate one.'}
@@ -263,7 +263,7 @@ export function ProjectFormPage() {
                 ))}
               </select>
               {clients.isSuccess && clients.data.length === 0 ? (
-                <p className="mt-1.5 text-[11px] font-medium text-warn-ink">
+                <p className="mt-1.5 text-[12px] font-medium text-warn-ink">
                   No clients yet — add one first.
                 </p>
               ) : null}
@@ -286,7 +286,7 @@ export function ProjectFormPage() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1.5 text-[11px] font-medium text-muted">
+              <p className="mt-1.5 text-[12px] font-medium text-muted">
                 They are added to the project as lead automatically.
               </p>
             </div>
@@ -362,7 +362,7 @@ export function ProjectFormPage() {
         </section>
 
         <section className="card space-y-4 p-4">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
             Dates and state
           </h2>
 
@@ -404,7 +404,7 @@ export function ProjectFormPage() {
                 onChange={(event) => patch('revisedEndDate', event.target.value)}
                 className="input mt-1.5"
               />
-              <p className="mt-1.5 text-[11px] font-medium text-muted">
+              <p className="mt-1.5 text-[12px] font-medium text-muted">
                 Only when a deadline moves. The gap is recorded as slip.
               </p>
             </div>
@@ -426,7 +426,7 @@ export function ProjectFormPage() {
                 </option>
               ))}
             </select>
-            <p className="mt-1.5 text-[11px] font-medium text-muted">
+            <p className="mt-1.5 text-[12px] font-medium text-muted">
               Health is worked out from the milestones, not set here.
             </p>
           </div>
@@ -458,7 +458,7 @@ export function ProjectFormPage() {
                 </button>
               ) : null}
             </div>
-            <p id="pr-progress-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            <p id="pr-progress-hint" className="mt-1.5 text-[12px] font-medium text-muted">
               {existing.data && existing.data.milestoneCount > 0
                 ? `Leave blank to use the milestones (${existing.data.milestonesDone} of ${existing.data.milestoneCount} done).`
                 : 'Leave blank to work it out from the milestones.'}
@@ -467,7 +467,7 @@ export function ProjectFormPage() {
         </section>
 
         <section className="card space-y-4 p-4">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
             Commercials
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -485,7 +485,7 @@ export function ProjectFormPage() {
                 className="input mt-1.5 tnum"
                 placeholder="700000"
               />
-              <p className="mt-1.5 text-[11px] font-medium text-muted">
+              <p className="mt-1.5 text-[12px] font-medium text-muted">
                 Spend tracking arrives with the budget module.
               </p>
             </div>
@@ -510,7 +510,7 @@ export function ProjectFormPage() {
         </section>
 
         <section className="card space-y-4 p-4">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+          <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
             Tags and people
           </h2>
 
@@ -522,7 +522,7 @@ export function ProjectFormPage() {
                 return (
                   <label
                     key={tag.id}
-                    className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold lowercase ${
+                    className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-semibold lowercase ${
                       on
                         ? 'border-accent bg-accent-soft text-accent-strong'
                         : 'border-line bg-surface text-muted'
@@ -575,7 +575,7 @@ export function ProjectFormPage() {
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold">{person.name}</span>
-                      <span className="block truncate text-[11px] font-medium text-muted">
+                      <span className="block truncate text-[12px] font-medium text-muted">
                         {isManager ? 'Manager · always on the project' : (person.designation ?? person.email)}
                       </span>
                     </span>
@@ -588,7 +588,7 @@ export function ProjectFormPage() {
 
         <div>
           {!ready ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}

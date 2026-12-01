@@ -101,7 +101,7 @@ export function TagChip({ name, group }: { name: string; group: string }) {
         ? 'bg-hold-soft text-hold-ink'
         : 'bg-accent-soft text-accent-strong';
   return (
-    <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold lowercase ${tone}`}>
+    <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold lowercase ${tone}`}>
       {name}
     </span>
   );

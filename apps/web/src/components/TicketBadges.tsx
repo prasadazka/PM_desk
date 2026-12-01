@@ -23,7 +23,7 @@ const AGE_TONES: Record<AgeBucketKey, string> = {
 
 export function TicketAge({ days, bucket }: { days: number; bucket: AgeBucketKey }) {
   return (
-    <span className={`tnum text-[11px] ${AGE_TONES[bucket]}`}>
+    <span className={`tnum text-[12px] ${AGE_TONES[bucket]}`}>
       {days === 0 ? 'today' : `${days}d old`}
     </span>
   );
@@ -58,7 +58,7 @@ export function ChannelChip({
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-chip px-2 py-1 text-[10px] font-semibold ${tone}`}
+      className={`inline-flex items-center gap-1 rounded-chip px-2 py-1 text-[12px] font-semibold ${tone}`}
     >
       {channel === 'APP' ? <AppGlyph /> : <WhatsAppGlyph />}
       {INTAKE_CHANNEL_LABELS[channel]}

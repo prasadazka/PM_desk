@@ -116,16 +116,16 @@ export function DashboardPage() {
                     <li key={project.id} className="px-4 py-3">
                       <Link to={`/projects/${project.id}`} className="block">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="tnum text-[11px] font-bold text-muted">
+                          <span className="tnum text-[12px] font-bold text-muted">
                             {project.code}
                           </span>
                           <HealthBadge health={project.health} />
                           {project.slipDays > 0 ? (
-                            <span className="tnum text-[11px] font-semibold text-bad-ink">
+                            <span className="tnum text-[12px] font-semibold text-bad-ink">
                               {project.slipDays}d slip
                             </span>
                           ) : null}
-                          <span className="tnum ml-auto text-[11px] font-semibold text-muted">
+                          <span className="tnum ml-auto text-[12px] font-semibold text-muted">
                             {project.progress}%
                           </span>
                         </div>
@@ -135,7 +135,7 @@ export function DashboardPage() {
                           health={project.health}
                           className="mt-2"
                         />
-                        <p className="mt-1.5 text-[11px] font-medium text-muted">
+                        <p className="mt-1.5 text-[12px] font-medium text-muted">
                           Due {formatDay(project.plannedEndDate)}
                           {project.openTicketCount > 0
                             ? ` · ${project.openTicketCount} open ${
@@ -162,7 +162,7 @@ export function DashboardPage() {
                 <MilestoneList rows={data.delivery.milestonesOverdue} />
                 {data.delivery.milestonesDueSoon.length > 0 ? (
                   <>
-                    <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+                    <p className="border-t border-line bg-canvas px-4 py-2 text-[12px] font-bold uppercase tracking-[0.5px] text-muted">
                       Due within a week
                     </p>
                     <MilestoneList rows={data.delivery.milestonesDueSoon} />
@@ -242,7 +242,7 @@ export function DashboardPage() {
 
                   {data.money.overdueInvoices.length > 0 ? (
                     <>
-                      <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+                      <p className="border-t border-line bg-canvas px-4 py-2 text-[12px] font-bold uppercase tracking-[0.5px] text-muted">
                         Overdue invoices
                       </p>
                       <ul className="divide-y divide-hairline">
@@ -279,7 +279,7 @@ export function DashboardPage() {
               </Panel>
             </div>
 
-            <p className="pb-2 text-center text-[11px] font-medium text-muted">
+            <p className="pb-2 text-center text-[12px] font-medium text-muted">
               Worked out when this page loaded. Notices about overdue work are raised
               overnight and turn up on the bell.
             </p>
@@ -305,7 +305,7 @@ function MilestoneList({ rows }: { rows: DashboardMilestoneRow[] }) {
                 {milestone.title}
               </span>
               <span
-                className={`tnum shrink-0 text-[11px] font-bold ${
+                className={`tnum shrink-0 text-[12px] font-bold ${
                   milestone.daysOverdue > 0 ? 'text-bad-ink' : 'text-muted'
                 }`}
               >
@@ -314,7 +314,7 @@ function MilestoneList({ rows }: { rows: DashboardMilestoneRow[] }) {
                   : formatDay(milestone.dueDate)}
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] font-medium text-muted">
+            <p className="mt-0.5 text-[12px] font-medium text-muted">
               {milestone.project.code}
               {milestone.owner ? ` · ${milestone.owner.name}` : ' · nobody assigned'}
             </p>
@@ -330,13 +330,13 @@ function TicketRow({ ticket }: { ticket: DashboardTicketRow }) {
     <li className="px-4 py-2.5">
       <Link to={`/tickets/${ticket.id}`} className="block">
         <div className="flex items-start gap-2">
-          <span className="tnum shrink-0 text-[11px] font-bold text-muted">{ticket.number}</span>
+          <span className="tnum shrink-0 text-[12px] font-bold text-muted">{ticket.number}</span>
           <span className="ml-auto shrink-0">
             <TicketAge days={ticket.ageDays} bucket={ticket.ageBucket} />
           </span>
         </div>
         <p className="mt-0.5 truncate text-[13px] font-semibold">{ticket.title}</p>
-        <p className="mt-0.5 text-[11px] font-medium text-muted">
+        <p className="mt-0.5 text-[12px] font-medium text-muted">
           {ticket.assignee ? ticket.assignee.name : 'Nobody assigned'}
         </p>
       </Link>
@@ -349,7 +349,7 @@ function CheckList({ rows, heading }: { rows: DashboardCheckRow[]; heading: stri
 
   return (
     <>
-      <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+      <p className="border-t border-line bg-canvas px-4 py-2 text-[12px] font-bold uppercase tracking-[0.5px] text-muted">
         {heading}
       </p>
       <ul className="divide-y divide-hairline">
@@ -357,10 +357,10 @@ function CheckList({ rows, heading }: { rows: DashboardCheckRow[]; heading: stri
           <li key={check.id} className="flex items-center gap-2 px-4 py-2.5">
             <Link to="/maintenance" className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold">{check.label}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted">{check.project.code}</p>
+              <p className="mt-0.5 text-[12px] font-medium text-muted">{check.project.code}</p>
             </Link>
             <span
-              className={`tnum shrink-0 text-[11px] font-bold ${
+              className={`tnum shrink-0 text-[12px] font-bold ${
                 check.isOverdue ? 'text-bad-ink' : 'text-muted'
               }`}
             >
@@ -378,7 +378,7 @@ function ContractList({ rows }: { rows: DashboardContractRow[] }) {
 
   return (
     <>
-      <p className="border-t border-line bg-canvas px-4 py-2 text-[10px] font-bold uppercase tracking-[0.5px] text-muted">
+      <p className="border-t border-line bg-canvas px-4 py-2 text-[12px] font-bold uppercase tracking-[0.5px] text-muted">
         Contracts ending
       </p>
       <ul className="divide-y divide-hairline">
@@ -386,7 +386,7 @@ function ContractList({ rows }: { rows: DashboardContractRow[] }) {
           <li key={contract.id} className="flex items-center gap-2 px-4 py-2.5">
             <Link to="/maintenance" className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold">{contract.label}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted">
+              <p className="mt-0.5 text-[12px] font-medium text-muted">
                 {contract.project.code} · ends {formatDay(contract.periodEnd)}
               </p>
             </Link>
@@ -395,7 +395,7 @@ function ContractList({ rows }: { rows: DashboardContractRow[] }) {
             {contract.hasSuccessor ? (
               <span className="chip bg-ok-soft text-ok-ink">Renewed</span>
             ) : (
-              <span className="tnum shrink-0 text-[11px] font-bold text-warn-ink">
+              <span className="tnum shrink-0 text-[12px] font-bold text-warn-ink">
                 {contract.daysLeft}d left
               </span>
             )}
@@ -411,12 +411,12 @@ function InvoiceRow({ invoice }: { invoice: DashboardInvoiceRow }) {
     <li className="px-4 py-2.5">
       <Link to="/budget" className="block">
         <div className="flex items-start gap-2">
-          <span className="tnum shrink-0 text-[11px] font-bold text-muted">{invoice.number}</span>
+          <span className="tnum shrink-0 text-[12px] font-bold text-muted">{invoice.number}</span>
           <span className="tnum ml-auto shrink-0 text-[13px] font-bold">
             {formatMinor(invoice.totalMinor, invoice.currency)}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-[11px] font-medium text-muted">
+        <p className="mt-0.5 truncate text-[12px] font-medium text-muted">
           {invoice.client} · {invoice.project.code} ·{' '}
           <span className="font-bold text-bad-ink">{invoice.daysOverdue}d overdue</span>
         </p>
@@ -440,7 +440,7 @@ function Stat({
 }) {
   const body = (
     <>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.6px] text-muted">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.6px] text-muted">{label}</p>
       <p
         className={`tnum mt-1.5 text-2xl font-bold -tracking-[0.8px] ${
           tone === 'bad' ? 'text-bad-ink' : tone === 'warn' ? 'text-warn-ink' : ''
@@ -448,7 +448,7 @@ function Stat({
       >
         {value}
       </p>
-      <p className="mt-0.5 h-4 text-[11px] font-medium text-muted">{hint ?? ''}</p>
+      <p className="mt-0.5 h-4 text-[12px] font-medium text-muted">{hint ?? ''}</p>
     </>
   );
 
@@ -472,7 +472,7 @@ function Figure({
 }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.5px] text-muted">{label}</p>
       <p
         className={`tnum mt-1 text-[15px] font-bold ${
           tone === 'bad' ? 'text-bad-ink' : tone === 'warn' ? 'text-warn-ink' : ''
@@ -502,12 +502,12 @@ function Panel({
   return (
     <section className="card">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">{title}</h2>
-        {hint ? <span className="text-[11px] font-medium text-muted">{hint}</span> : null}
+        <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">{title}</h2>
+        {hint ? <span className="text-[12px] font-medium text-muted">{hint}</span> : null}
         {action ? (
           <Link
             to={action.to}
-            className="ml-auto text-[11px] font-semibold text-accent hover:underline"
+            className="ml-auto text-[12px] font-semibold text-accent hover:underline"
           >
             {action.label}
           </Link>

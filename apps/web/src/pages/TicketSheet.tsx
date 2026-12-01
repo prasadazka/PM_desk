@@ -125,7 +125,7 @@ export function TicketSheet({
       footer={
         <div>
           {missing.length > 0 ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}
@@ -159,7 +159,7 @@ export function TicketSheet({
           <section className="rounded-field bg-canvas p-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <ChannelChip channel={ticket.intakeChannel} source={ticket.source} />
-              <span className="text-[11px] font-medium text-muted">
+              <span className="text-[12px] font-medium text-muted">
                 {ticket.reportedByContact?.name ?? 'Client'} ·{' '}
                 {formatDateTime(ticket.reportedAt)}
               </span>
@@ -167,7 +167,7 @@ export function TicketSheet({
             <blockquote className="mt-2.5 whitespace-pre-wrap border-l-2 border-line pl-3 text-[13px] leading-relaxed text-ink">
               {ticket.originalMessage}
             </blockquote>
-            <p className="mt-2 text-[10px] font-medium text-muted">
+            <p className="mt-2 text-[12px] font-medium text-muted">
               Their words, kept as sent. Logged by {ticket.raisedBy.name}.
             </p>
           </section>
@@ -308,7 +308,7 @@ export function TicketSheet({
                 ))}
               </select>
               {!can('ticket.close') ? (
-                <p className="mt-1.5 text-[11px] font-medium text-muted">
+                <p className="mt-1.5 text-[12px] font-medium text-muted">
                   Resolving or closing is a manager&rsquo;s call.
                 </p>
               ) : null}
@@ -344,7 +344,7 @@ export function TicketSheet({
               placeholder="0"
             />
             {minutes && Number(minutes) > 0 ? (
-              <p className="mt-1.5 text-[11px] font-medium text-muted">
+              <p className="mt-1.5 text-[12px] font-medium text-muted">
                 {formatMinutes(Number(minutes))}
               </p>
             ) : null}
@@ -365,12 +365,12 @@ export function TicketSheet({
               placeholder="What was done, and anything the client was told."
             />
             {ticket?.source === 'CLIENT' ? (
-              <p className="mt-1.5 text-[11px] font-medium text-muted">
+              <p className="mt-1.5 text-[12px] font-medium text-muted">
                 Required before a client request can be resolved or closed.
               </p>
             ) : null}
             {ticket && ticket.reopenCount > 0 ? (
-              <p className="mt-1.5 text-[11px] font-medium text-warn-ink">
+              <p className="mt-1.5 text-[12px] font-medium text-warn-ink">
                 Reopened {ticket.reopenCount} time{ticket.reopenCount === 1 ? '' : 's'}.
               </p>
             ) : null}

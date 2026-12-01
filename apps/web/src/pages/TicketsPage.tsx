@@ -223,7 +223,7 @@ export function TicketsPage() {
                   {ticket.title}
                 </h2>
 
-                <p className="mt-1.5 text-[11px] font-medium text-muted">
+                <p className="mt-1.5 text-[12px] font-medium text-muted">
                   <span className="tnum">{ticket.number}</span> · {ticket.client.name} ·{' '}
                   {TICKET_CATEGORY_LABELS[ticket.category]} ·{' '}
                   {ticket.assignee ? ticket.assignee.name : 'Unassigned'}
@@ -233,7 +233,7 @@ export function TicketsPage() {
                 </p>
 
                 {ticket.source === 'CLIENT' ? (
-                  <p className="mt-1 text-[11px] font-medium text-muted">
+                  <p className="mt-1 text-[12px] font-medium text-muted">
                     Reported {formatDateTime(ticket.reportedAt)}
                     {ticket.reportedByContact ? ` by ${ticket.reportedByContact.name}` : ''}
                   </p>
@@ -296,7 +296,7 @@ function AgeTile({
   return (
     <div className={`rounded-field p-3 ${tone ? tones[tone] : 'card'}`}>
       <p className="tnum text-xl font-bold -tracking-[0.5px]">{value}</p>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.4px]">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.4px]">{label}</p>
     </div>
   );
 }

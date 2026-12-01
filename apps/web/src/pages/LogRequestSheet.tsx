@@ -137,7 +137,7 @@ export function LogRequestSheet({ open, onClose }: { open: boolean; onClose: () 
       footer={
         <div>
           {missing.length > 0 ? (
-            <p className="mb-2 text-[11px] font-medium text-warn-ink">
+            <p className="mb-2 text-[12px] font-medium text-warn-ink">
               Still needed: {missing.join(', ')}.
             </p>
           ) : null}
@@ -227,7 +227,7 @@ export function LogRequestSheet({ open, onClose }: { open: boolean; onClose: () 
               className="input mt-1.5"
               aria-describedby="lr-when-hint"
             />
-            <p id="lr-when-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+            <p id="lr-when-hint" className="mt-1.5 text-[12px] font-medium text-muted">
               When they actually asked, not when you are typing this in.
             </p>
           </div>
@@ -267,7 +267,7 @@ export function LogRequestSheet({ open, onClose }: { open: boolean; onClose: () 
             placeholder="Hi, we need two more room categories on the booking page before the season starts…"
             aria-describedby="lr-message-hint"
           />
-          <p id="lr-message-hint" className="mt-1.5 text-[11px] font-medium text-muted">
+          <p id="lr-message-hint" className="mt-1.5 text-[12px] font-medium text-muted">
             Kept word for word on the ticket, so there is no argument later about
             what was asked for.
           </p>
@@ -327,7 +327,7 @@ export function LogRequestSheet({ open, onClose }: { open: boolean; onClose: () 
         <div className="card flex items-center gap-3 p-3">
           <label htmlFor="lr-billable" className="flex-1 text-[13px] font-medium">
             Billable work
-            <span className="mt-0.5 block text-[11px] font-medium text-muted">
+            <span className="mt-0.5 block text-[12px] font-medium text-muted">
               Counts against their maintenance hours once that module lands.
             </span>
           </label>

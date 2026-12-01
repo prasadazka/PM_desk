@@ -157,7 +157,7 @@ export function ProjectsPage() {
                   type="button"
                   onClick={() => toggleTag(tag.id)}
                   aria-pressed={on}
-                  className={`inline-flex h-tap items-center rounded-full px-3.5 text-[11px] font-semibold lowercase ${
+                  className={`inline-flex h-tap items-center rounded-full px-3.5 text-[12px] font-semibold lowercase ${
                     on
                       ? 'bg-accent text-white'
                       : 'border border-line bg-surface text-muted hover:text-ink'
@@ -171,7 +171,7 @@ export function ProjectsPage() {
               <button
                 type="button"
                 onClick={() => setParam('tagIds', null)}
-                className="inline-flex h-tap items-center rounded-full px-3.5 text-[11px] font-semibold text-accent hover:underline"
+                className="inline-flex h-tap items-center rounded-full px-3.5 text-[12px] font-semibold text-accent hover:underline"
               >
                 Clear tags
               </button>
@@ -190,7 +190,7 @@ export function ProjectsPage() {
           </div>
         ) : null}
         {bucket === 'archived' ? (
-          <p className="mt-3 text-[11px] font-medium text-muted">
+          <p className="mt-3 text-[12px] font-medium text-muted">
             Archived projects, kept so an old code can still be looked up.
           </p>
         ) : null}
@@ -232,7 +232,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link to={`/projects/${project.id}`} className="card block p-4 hover:border-field">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-muted">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-muted">
           {project.code} · {project.client.name}
         </span>
         <HealthBadge health={project.health} />
@@ -246,12 +246,12 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
         <ProgressBar value={project.progress} health={project.health} className="flex-1" />
         <span className="tnum text-xs font-bold">{project.progress}%</span>
       </div>
-      <p className="mt-1.5 text-[11px] font-medium text-muted">
+      <p className="mt-1.5 text-[12px] font-medium text-muted">
         {project.milestonesDone} of {project.milestoneCount} milestones
         {project.progressOverride !== null ? ' · progress set by hand' : ''}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-medium text-muted">
         {next ? (
           <span className={next.daysOverdue > 0 ? 'font-semibold text-bad-ink' : ''}>
             {next.title} ·{' '}
@@ -281,7 +281,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
           {project.tags.slice(0, 5).map((tag) => (
             <TagChip key={tag.id} name={tag.name} group={tag.group} />
           ))}
-          <span className="ml-auto text-[10px] font-semibold uppercase tracking-[0.4px] text-muted">
+          <span className="ml-auto text-[12px] font-semibold uppercase tracking-[0.4px] text-muted">
             {PROJECT_TYPE_LABELS[project.type]}
           </span>
         </div>

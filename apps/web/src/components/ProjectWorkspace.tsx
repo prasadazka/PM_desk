@@ -216,7 +216,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
               <span className="text-[13px] font-semibold">
                 {note.author?.name ?? 'Someone since removed'}
               </span>
-              <span className="text-[11px] font-medium text-muted">
+              <span className="text-[12px] font-medium text-muted">
                 {formatDateTime(note.createdAt)}
                 {note.editedAt ? ' · edited' : ''}
               </span>
@@ -261,7 +261,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                     setReplyTo(replyTo === note.id ? null : note.id);
                     setReplyBody('');
                   }}
-                  className="text-[11px] font-semibold text-accent hover:underline"
+                  className="text-[12px] font-semibold text-accent hover:underline"
                 >
                   Reply
                 </button>
@@ -273,7 +273,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                     setEditing(note.id);
                     setEditBody(note.body);
                   }}
-                  className="text-[11px] font-semibold text-muted hover:text-ink"
+                  className="text-[12px] font-semibold text-muted hover:text-ink"
                 >
                   Edit
                 </button>
@@ -282,7 +282,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                 <button
                   type="button"
                   onClick={() => change.mutate({ id: note.id, patch: { pinned: !note.pinned } })}
-                  className="text-[11px] font-semibold text-muted hover:text-ink"
+                  className="text-[12px] font-semibold text-muted hover:text-ink"
                 >
                   {note.pinned ? 'Unpin' : 'Pin'}
                 </button>
@@ -291,7 +291,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                 <button
                   type="button"
                   onClick={() => setRemoving(note)}
-                  className="text-[11px] font-semibold text-bad-ink hover:underline"
+                  className="text-[12px] font-semibold text-bad-ink hover:underline"
                 >
                   Remove
                 </button>
@@ -336,7 +336,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                       <span className="text-[12px] font-semibold">
                         {reply.author?.name ?? 'Someone since removed'}
                       </span>
-                      <span className="text-[10px] font-medium text-muted">
+                      <span className="text-[12px] font-medium text-muted">
                         {formatDateTime(reply.createdAt)}
                         {reply.editedAt ? ' · edited' : ''}
                       </span>
@@ -392,7 +392,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                               setEditing(reply.id);
                               setEditBody(reply.body);
                             }}
-                            className="text-[11px] font-semibold text-muted hover:text-ink"
+                            className="text-[12px] font-semibold text-muted hover:text-ink"
                           >
                             Edit
                           </button>
@@ -400,7 +400,7 @@ function Notes({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                         <button
                           type="button"
                           onClick={() => setRemoving(reply)}
-                          className="text-[11px] font-semibold text-bad-ink hover:underline"
+                          className="text-[12px] font-semibold text-bad-ink hover:underline"
                         >
                           Remove
                         </button>
@@ -526,7 +526,7 @@ function Links({ projectId, readOnly }: { projectId: string; readOnly: boolean }
               </div>
 
               {link.isWithheld ? (
-                <p className="mt-1 text-[11px] font-medium text-muted">
+                <p className="mt-1 text-[12px] font-medium text-muted">
                   The address is not shown to you. Ask a manager if you need it.
                 </p>
               ) : (
@@ -534,7 +534,7 @@ function Links({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                   href={link.url ?? '#'}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="mt-1 block break-all text-[11px] font-medium text-accent hover:underline"
+                  className="mt-1 block break-all text-[12px] font-medium text-accent hover:underline"
                 >
                   {link.url}
                 </a>
@@ -783,12 +783,12 @@ function Files({ projectId, readOnly }: { projectId: string; readOnly: boolean }
                        file:border file:border-field file:bg-surface file:px-3
                        file:text-xs file:font-semibold file:text-ink"
           />
-          <p className="mt-1.5 text-[11px] font-medium text-muted">
+          <p className="mt-1.5 text-[12px] font-medium text-muted">
             Up to {Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB. Programs and scripts
             are refused; zip them if they need sharing.
           </p>
           {busy ? (
-            <p className="mt-2 flex items-center gap-2 text-[11px] font-medium text-muted">
+            <p className="mt-2 flex items-center gap-2 text-[12px] font-medium text-muted">
               <Spinner className="h-4 w-4" />
               Uploading…
             </p>
@@ -805,7 +805,7 @@ function Files({ projectId, readOnly }: { projectId: string; readOnly: boolean }
           <li key={file.id} className="flex items-center gap-3 rounded-field border border-line p-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold">{file.filename}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted">
+              <p className="mt-0.5 text-[12px] font-medium text-muted">
                 {formatBytes(file.sizeBytes)} · {formatDateTime(file.createdAt)}
                 {file.uploadedBy ? ` · ${file.uploadedBy.name}` : ''}
               </p>

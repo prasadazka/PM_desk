@@ -95,7 +95,7 @@ export function CredentialHandover({
           </div>
           <p
             aria-live="polite"
-            className={`mt-1.5 text-[11px] font-medium ${
+            className={`mt-1.5 text-[12px] font-medium ${
               copyState === 'idle' ? 'sr-only' : 'text-muted'
             }`}
           >

@@ -8,13 +8,14 @@ import {
   BriefcaseIcon,
   FolderIcon,
   GridIcon,
+  GroupIcon,
   KeyIcon,
+  MoreIcon,
+  PersonIcon,
   TicketIcon,
   RupeeIcon,
-  WrenchIcon,
-  PeopleIcon,
   SignOutIcon,
-  TeamIcon,
+  WrenchIcon,
 } from './icons';
 
 interface NavItem {
@@ -48,8 +49,10 @@ const NAV: (NavItem & { primary?: boolean })[] = [
   { to: '/budget', label: 'Budget', icon: RupeeIcon, capability: 'budget.view' },
   { to: '/maintenance', label: 'Maintenance', icon: WrenchIcon, capability: 'amc.read' },
   { to: '/clients', label: 'Clients', icon: BriefcaseIcon, capability: 'client.read' },
-  { to: '/people', label: 'People', icon: PeopleIcon, capability: 'user.read' },
-  { to: '/teams', label: 'Teams', icon: TeamIcon, capability: 'team.read' },
+  // One person for People, a group for Teams. They used to be a group and
+  // a document-looking list, which read as the wrong way round.
+  { to: '/people', label: 'People', icon: PersonIcon, capability: 'user.read' },
+  { to: '/teams', label: 'Teams', icon: GroupIcon, capability: 'team.read' },
   { to: '/account', label: 'Account', icon: KeyIcon },
 ];
 
@@ -72,19 +75,14 @@ export function AppShell() {
       <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface px-4 py-3 lg:hidden">
         <div className="min-w-0 flex-1">
           <p className="font-display text-[17px] font-bold -tracking-[0.3px]">PM Desk</p>
-          <p className="truncate text-[11px] font-medium text-muted">
+          <p className="truncate text-[12px] font-medium text-muted">
             {user ? `${user.name} · ${ROLE_LABELS[user.role]}` : ''}
           </p>
         </div>
+        {/* Sign out is not here any more. It sat beside the bell, the same
+            size and with no confirmation, so one slip of a thumb ended the
+            session. It lives on the Account page, which More opens. */}
         <NotificationBell />
-        <button
-          type="button"
-          onClick={() => void logout()}
-          aria-label="Sign out"
-          className="flex h-tap w-tap items-center justify-center rounded-field border border-line text-muted"
-        >
-          <SignOutIcon size={18} />
-        </button>
       </header>
 
       <div className="flex">
@@ -130,7 +128,7 @@ export function AppShell() {
               </span>
               <div className="min-w-0 flex-1 text-left">
                 <p className="truncate text-[13px] font-semibold text-ink">{user?.name}</p>
-                <p className="truncate text-[11px] font-medium text-muted">
+                <p className="truncate text-[12px] font-medium text-muted">
                   {user ? ROLE_LABELS[user.role] : ''}
                 </p>
               </div>
@@ -171,7 +169,7 @@ export function AppShell() {
             }
           >
             <item.icon size={20} />
-            <span className="text-[10px] font-semibold">{item.label}</span>
+            <span className="text-[12px] font-semibold">{item.label}</span>
           </NavLink>
         ))}
 
@@ -183,8 +181,8 @@ export function AppShell() {
             }`
           }
         >
-          <KeyIcon size={20} />
-          <span className="text-[10px] font-semibold">More</span>
+          <MoreIcon size={20} />
+          <span className="text-[12px] font-semibold">More</span>
         </NavLink>
       </nav>
     </div>

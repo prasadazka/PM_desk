@@ -151,7 +151,7 @@ export function ProjectDetailPage() {
 
         <div className="mt-2 flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <p className="tnum text-[11px] font-bold tracking-[0.5px] text-muted">
+            <p className="tnum text-[12px] font-bold tracking-[0.5px] text-muted">
               {project.code} · {project.client.name.toUpperCase()}
             </p>
             <h1 className="mt-1 text-xl font-bold -tracking-[0.5px] lg:text-[21px]">
@@ -248,11 +248,11 @@ export function ProjectDetailPage() {
 
             <section className="card">
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-                <h2 className="flex-1 text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+                <h2 className="flex-1 text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
                   Milestones
                 </h2>
                 {open.length > 0 ? (
-                  <span className="text-[11px] font-semibold text-muted">
+                  <span className="text-[12px] font-semibold text-muted">
                     {open.length} open
                   </span>
                 ) : null}
@@ -292,10 +292,10 @@ export function ProjectDetailPage() {
             </section>
             <section className="card">
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-                <h2 className="flex-1 text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+                <h2 className="flex-1 text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
                   Tickets
                 </h2>
-                <Link to={`/tickets?projectId=${project.id}`} className="text-[11px] font-semibold text-accent hover:underline">
+                <Link to={`/tickets?projectId=${project.id}`} className="text-[12px] font-semibold text-accent hover:underline">
                   Open in Tickets
                 </Link>
               </div>
@@ -310,7 +310,7 @@ export function ProjectDetailPage() {
                     <li key={ticket.id}>
                       <Link to={`/tickets/${ticket.id}`} className="block px-4 py-3 hover:bg-canvas">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="tnum text-[11px] font-semibold text-muted">
+                          <span className="tnum text-[12px] font-semibold text-muted">
                             {ticket.number}
                           </span>
                           <ChannelChip channel={ticket.intakeChannel} source={ticket.source} />
@@ -332,7 +332,7 @@ export function ProjectDetailPage() {
 
           <div className="min-w-0 space-y-4">
             <section className="card p-4">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+              <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
                 Key facts
               </h2>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3.5">
@@ -380,14 +380,14 @@ export function ProjectDetailPage() {
 
             {project.maintenance ? (
               <section className="card p-4">
-                <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+                <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
                   Maintenance hours
                 </h2>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="tnum text-lg font-bold -tracking-[0.4px]">
                     {formatMinutes(project.maintenance.consumedMinutes)}
                   </span>
-                  <span className="text-[11px] font-medium text-muted">
+                  <span className="text-[12px] font-medium text-muted">
                     of{' '}
                     {project.maintenance.bundledMinutes > 0
                       ? formatMinutes(project.maintenance.bundledMinutes)
@@ -414,7 +414,7 @@ export function ProjectDetailPage() {
                   </div>
                 ) : null}
                 <p
-                  className={`mt-2 text-[11px] font-medium ${
+                  className={`mt-2 text-[12px] font-medium ${
                     project.maintenance.isOverBundle ? 'font-semibold text-bad-ink' : 'text-muted'
                   }`}
                 >
@@ -427,13 +427,13 @@ export function ProjectDetailPage() {
             ) : null}
 
             <section className="card p-4">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
+              <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">
                 On this project
               </h2>
               <ul className="mt-3 space-y-2.5">
                 {project.members.map((member) => (
                   <li key={member.id} className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-field bg-canvas text-[11px] font-semibold">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-field bg-canvas text-[12px] font-semibold">
                       {member.name
                         .split(' ')
                         .filter(Boolean)
@@ -445,7 +445,7 @@ export function ProjectDetailPage() {
                       <span className="block truncate text-[13px] font-semibold">
                         {member.name}
                       </span>
-                      <span className="block truncate text-[11px] font-medium text-muted">
+                      <span className="block truncate text-[12px] font-medium text-muted">
                         {member.designation ?? member.email}
                       </span>
                     </span>
@@ -531,7 +531,7 @@ function Fact({
 }) {
   return (
     <div>
-      <dt className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted">
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.5px] text-muted">
         {label}
       </dt>
       <dd className={`mt-0.5 text-[13px] font-semibold ${tone === 'warn' ? 'text-warn-ink' : ''}`}>
@@ -589,10 +589,10 @@ function MilestoneRow({
         </div>
 
         {milestone.deliverable ? (
-          <p className="mt-0.5 text-[11px] font-medium text-muted">{milestone.deliverable}</p>
+          <p className="mt-0.5 text-[12px] font-medium text-muted">{milestone.deliverable}</p>
         ) : null}
 
-        <p className="mt-1 text-[11px] font-medium">
+        <p className="mt-1 text-[12px] font-medium">
           {/* One date format throughout, however the line reads. */}
           <span className={late ? 'font-bold text-bad-ink' : 'text-muted'}>
             {late
