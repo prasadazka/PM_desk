@@ -118,7 +118,7 @@ export function ProjectsPage() {
             />
           </div>
 
-          <div className="flex gap-1.5" role="group" aria-label="Filter by state">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by state">
             {(['open', 'closed', 'all', 'archived'] as Bucket[]).map((option) => (
               <button
                 key={option}
@@ -157,7 +157,7 @@ export function ProjectsPage() {
                   type="button"
                   onClick={() => toggleTag(tag.id)}
                   aria-pressed={on}
-                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold lowercase ${
+                  className={`inline-flex h-tap items-center rounded-full px-3.5 text-[11px] font-semibold lowercase ${
                     on
                       ? 'bg-accent text-white'
                       : 'border border-line bg-surface text-muted hover:text-ink'
@@ -171,7 +171,7 @@ export function ProjectsPage() {
               <button
                 type="button"
                 onClick={() => setParam('tagIds', null)}
-                className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-accent hover:underline"
+                className="inline-flex h-tap items-center rounded-full px-3.5 text-[11px] font-semibold text-accent hover:underline"
               >
                 Clear tags
               </button>
@@ -238,7 +238,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
         <HealthBadge health={project.health} />
       </div>
 
-      <h2 className="mt-1.5 text-[15px] font-semibold -tracking-[0.2px] text-ink">
+      <h2 className="mt-1.5 break-words text-[15px] font-semibold -tracking-[0.2px] text-ink">
         {project.name}
       </h2>
 

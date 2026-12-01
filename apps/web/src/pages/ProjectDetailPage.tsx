@@ -210,8 +210,11 @@ export function ProjectDetailPage() {
       <div className="space-y-4 px-4 pt-4 lg:px-6">
         {error ? <Alert tone="error">{error}</Alert> : null}
 
+        {/* `min-w-0` on both columns: a grid item defaults to `min-width:
+            auto`, so a long milestone title or client name stops it shrinking
+            and takes the whole page sideways on a phone. */}
         <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <section className="card p-4">
               <div className="flex items-baseline gap-3">
                 <span className="tnum text-3xl font-bold -tracking-[1px]">
@@ -327,7 +330,7 @@ export function ProjectDetailPage() {
             <ProjectWorkspace projectId={project.id} readOnly={project.isArchived} />
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <section className="card p-4">
               <h2 className="text-[11px] font-bold uppercase tracking-[0.6px] text-muted">
                 Key facts

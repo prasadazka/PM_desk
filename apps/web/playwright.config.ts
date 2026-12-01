@@ -30,6 +30,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
     { name: 'mobile', use: { ...devices['Pixel 5'], viewport: { width: 390, height: 844 } }, testMatch: /responsive\.spec\.ts/ },
+    // The narrowest phone still in use. A card that refuses to shrink shows
+    // up here and nowhere else.
+    { name: 'small-phone', use: { ...devices['Pixel 5'], viewport: { width: 320, height: 568 } }, testMatch: /responsive\.spec\.ts/ },
   ],
 
   webServer: {

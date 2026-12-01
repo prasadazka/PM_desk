@@ -22,8 +22,17 @@
 }
 
 @layer components {
+  /**
+   * `min-w-0` is part of the card, not something each page remembers.
+   *
+   * A grid or flex item defaults to `min-width: auto`, which means it refuses
+   * to shrink below its own content — one long client name or milestone title
+   * and the card pushes past a narrow phone, taking the whole page sideways.
+   * It had to be fixed separately on projects, the project page and budget
+   * before it was put here.
+   */
   .card {
-    @apply bg-surface border border-line rounded-card;
+    @apply bg-surface border border-line rounded-card min-w-0;
   }
 
   .label {

@@ -514,7 +514,7 @@ export function ProjectFormPage() {
             Tags and people
           </h2>
 
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="label">Tags</legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {(tags.data ?? []).map((tag) => {
@@ -547,7 +547,7 @@ export function ProjectFormPage() {
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="label">Who is on it</legend>
             <div className="mt-2 max-h-72 space-y-1.5 overflow-y-auto">
               {(people.data ?? []).map((person) => {

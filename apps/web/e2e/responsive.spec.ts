@@ -1,6 +1,56 @@
 import { expect, test } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 
-import { signInAsAdmin } from './helpers';
+import { adminToken, signInAsAdmin } from './helpers';
+
+const day = (offset: number): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toISOString().slice(0, 10);
+};
+
+/**
+ * A project with a long name, a long client name and several tags — the
+ * content that makes a card refuse to shrink on a narrow phone. Without it
+ * the overflow checks below are measuring an empty page.
+ */
+async function seedWideProject(request: APIRequestContext): Promise<void> {
+  const token = await adminToken(request);
+  const auth = { Authorization: `Bearer ${token}` };
+  const stamp = Date.now().toString(36);
+
+  const me = await (await request.get('/api/v1/auth/me', { headers: auth })).json();
+
+  // The seeded tags, not fresh ones: a tag cannot be removed once a project
+  // has used it, so creating them per run would pile up forever.
+  const allTags = (await (await request.get('/api/v1/tags', { headers: auth })).json()) as {
+    id: string;
+  }[];
+  const tagIds = allTags.slice(0, 3).map((tag) => tag.id);
+
+  const client = await (
+    await request.post('/api/v1/clients', {
+      headers: auth,
+      data: {
+        name: `Wide Client With A Long Name ${stamp}`,
+        contacts: [{ name: 'Wide Contact', isPrimary: true }],
+      },
+    })
+  ).json();
+
+  await request.post('/api/v1/projects', {
+    headers: auth,
+    data: {
+      name: `Wide project with a deliberately long name ${stamp}`,
+      clientId: client.id,
+      managerId: me.id,
+      startDate: day(-30),
+      plannedEndDate: day(30),
+      tagIds,
+      members: [],
+    },
+  });
+}
 
 /**
  * Runs on both projects. The assertions branch on viewport width, so the same
@@ -51,12 +101,27 @@ test.describe('Layout', () => {
     }
   });
 
-  test('nothing scrolls sideways', async ({ page }) => {
+  test('nothing scrolls sideways, on any main page', async ({ page, request }) => {
+    // Seeded first: an empty list cannot overflow, so without data this test
+    // passes no matter what the cards do. Long names and tags are the point.
+    await seedWideProject(request);
     await signInAsAdmin(page);
 
-    for (const path of ['/', '/people', '/teams']) {
+    for (const path of [
+      '/',
+      '/projects',
+      '/tickets',
+      '/budget',
+      '/maintenance',
+      '/clients',
+      '/people',
+      '/teams',
+      '/account',
+    ]) {
       await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1 }).or(page.getByRole('heading', { level: 1 }))).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // Let the lists land before measuring.
+      await page.waitForLoadState('networkidle');
 
       const overflow = await page.evaluate(() => {
         const el = document.documentElement;
@@ -64,6 +129,29 @@ test.describe('Layout', () => {
       });
       expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1);
     }
+  });
+
+  test('every tappable filter is a real target', async ({ page, request }) => {
+    await seedWideProject(request);
+    await signInAsAdmin(page);
+    await page.goto('/projects');
+    await expect(page.getByRole('button', { name: 'Mine' })).toBeVisible();
+
+    // The state filters and the tag filters are all things people tap.
+    const heights = await page
+      .locator('[role="group"][aria-label="Filter by state"] button')
+      .evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().height)));
+    expect(heights.length).toBeGreaterThan(0);
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+
+    const tagHeights = await page
+      .locator('button[aria-pressed]')
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((n) => n.className.includes('rounded-full'))
+          .map((n) => Math.round(n.getBoundingClientRect().height)),
+      );
+    for (const height of tagHeights) expect(height).toBeGreaterThanOrEqual(44);
   });
 
   test('the create sheet is usable at this size', async ({ page, viewport }) => {
