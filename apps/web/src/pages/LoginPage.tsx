@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Alert } from '../components/Alert';
+import { Logo } from '../components/Logo';
 import { PasswordInput } from '../components/PasswordInput';
 import { Spinner } from '../components/Spinner';
 import { LockIcon } from '../components/icons';
@@ -36,9 +37,12 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col px-5 py-10 sm:items-center sm:justify-center">
       <div className="w-full sm:max-w-sm">
         <div className="mb-7">
-          <p className="font-display text-2xl font-bold -tracking-[0.6px]">PM Desk</p>
+          <Logo />
+          {/* The company name is in the mark above, so the line below names the
+              product and what it does, rather than saying AZKASHINE twice. */}
+          <p className="mt-4 font-display text-2xl font-bold -tracking-[0.6px]">PM Desk</p>
           <p className="mt-1.5 text-[13px] font-medium text-muted">
-            AZKASHINE delivery and maintenance tracker
+            Delivery and maintenance tracker
           </p>
         </div>
 

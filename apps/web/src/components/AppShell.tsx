@@ -3,6 +3,7 @@ import { ROLE_LABELS } from '@pm-desk/types';
 import { NavLink, Outlet } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
 import {
   BriefcaseIcon,
@@ -72,10 +73,12 @@ export function AppShell() {
   return (
     <div className="min-h-screen">
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface px-4 py-3 lg:hidden">
+      {/* Slightly tighter padding than the rest of the app, because the mark is
+          37px tall and a sticky header is space a phone does not have. */}
+      <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[17px] font-bold -tracking-[0.3px]">PM Desk</p>
-          <p className="truncate text-[12px] font-medium text-muted">
+          <Logo alt="AZKASHINE" />
+          <p className="mt-0.5 truncate text-[12px] font-medium text-muted">
             {user ? `${user.name} · ${ROLE_LABELS[user.role]}` : ''}
           </p>
         </div>
@@ -91,11 +94,14 @@ export function AppShell() {
           data-testid="sidebar"
           className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-4 lg:flex"
         >
-          <div className="flex items-center gap-2 px-3 pb-5">
-            <p className="flex-1 font-display text-[18px] font-bold -tracking-[0.3px]">
-              PM Desk
-            </p>
-            <NotificationBell />
+          <div className="px-3 pb-5">
+            <div className="flex items-center justify-between gap-2">
+              <Logo alt="AZKASHINE" />
+              <NotificationBell />
+            </div>
+            {/* The mark names the company; this names the product, which is
+                what people call it when they ask each other to check something. */}
+            <p className="mt-2 font-display text-[13px] font-semibold text-muted">PM Desk</p>
           </div>
 
           <nav className="flex flex-col gap-0.5">
