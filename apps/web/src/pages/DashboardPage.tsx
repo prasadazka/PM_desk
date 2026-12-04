@@ -3,6 +3,7 @@ import type {
   DashboardContractRow,
   DashboardInvoiceRow,
   DashboardMilestoneRow,
+  DashboardTaskRow,
   DashboardSummary,
   DashboardTicketRow,
 } from '@pm-desk/types';
@@ -149,6 +150,22 @@ export function DashboardPage() {
                 </ul>
               </Panel>
 
+              {/* Before anything about the portfolio: what the reader
+                  personally has to do. A member sees this and nothing about
+                  money; an admin sees it above the rollups. */}
+              <Panel
+                title="Yours to do"
+                hint={
+                  data.tasks.open > data.tasks.mine.length
+                    ? `${data.tasks.open} in all`
+                    : undefined
+                }
+                empty="No tasks assigned to you."
+                isEmpty={data.tasks.mine.length === 0}
+              >
+                <TaskList rows={data.tasks.mine} />
+              </Panel>
+
               <Panel
                 title="Milestones overdue"
                 hint={
@@ -291,6 +308,44 @@ export function DashboardPage() {
 }
 
 // --- the pieces -----------------------------------------------------------
+
+/**
+ * The reader's own open tasks, soonest first.
+ *
+ * Each row says which milestone and project it belongs to, because a task
+ * title on its own does not place the work.
+ */
+function TaskList({ rows }: { rows: DashboardTaskRow[] }) {
+  if (rows.length === 0) return null;
+
+  return (
+    <ul className="divide-y divide-hairline">
+      {rows.map((task) => (
+        <li key={task.id} className="px-4 py-2.5">
+          <Link to={`/projects/${task.project.id}`} className="block">
+            <div className="flex items-start gap-2">
+              <span className="min-w-0 flex-1 text-[13px] font-semibold">{task.title}</span>
+              {task.dueDate ? (
+                <span
+                  className={`tnum shrink-0 text-[12px] font-bold ${
+                    task.daysOverdue > 0 ? 'text-bad-ink' : 'text-muted'
+                  }`}
+                >
+                  {task.daysOverdue > 0
+                    ? `${task.daysOverdue}d late`
+                    : formatDay(task.dueDate)}
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-[12px] font-medium text-muted">
+              {task.project.code} · {task.milestone.title}
+            </p>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function MilestoneList({ rows }: { rows: DashboardMilestoneRow[] }) {
   if (rows.length === 0) return null;
@@ -499,10 +554,20 @@ function Panel({
   empty?: string;
   isEmpty: boolean;
 }) {
+  // A <section> is only announced as a landmark once it has a name, so each
+  // panel points at its own heading. Without this a screen reader walks the
+  // dashboard as one undifferentiated run of text.
+  const headingId = `panel-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
   return (
-    <section className="card">
+    <section className="card" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-        <h2 className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted">{title}</h2>
+        <h2
+          id={headingId}
+          className="text-[12px] font-bold uppercase tracking-[0.6px] text-muted"
+        >
+          {title}
+        </h2>
         {hint ? <span className="text-[12px] font-medium text-muted">{hint}</span> : null}
         {action ? (
           <Link

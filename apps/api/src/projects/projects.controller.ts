@@ -11,7 +11,12 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { MilestoneSummary, ProjectDetail, ProjectSummary } from '@pm-desk/types';
+import type {
+  MilestoneSummary,
+  ProjectDetail,
+  ProjectSummary,
+  TaskSummary,
+} from '@pm-desk/types';
 import type { Request } from 'express';
 
 import { CurrentUser, RequireCapabilities } from '../common/decorators';
@@ -19,9 +24,11 @@ import type { RequestUser } from '../common/request-user';
 import {
   CreateMilestoneDto,
   CreateProjectDto,
+  CreateTaskDto,
   ListProjectsQueryDto,
   UpdateMilestoneDto,
   UpdateProjectDto,
+  UpdateTaskDto,
 } from './dto';
 import { ProjectsService } from './projects.service';
 
@@ -152,5 +159,53 @@ export class ProjectsController {
     @Req() request: Request,
   ): Promise<void> {
     return this.projects.removeMilestone(id, milestoneId, actor, request);
+  }
+
+  // --- tasks -------------------------------------------------------------
+  //
+  // Nested under the milestone they belong to, so the address says where a
+  // task lives and the project at the front of it is what decides who may
+  // touch it. `task.manage` belongs to everyone from a member upwards: people
+  // breaking their own work down do not need a manager in the loop.
+
+  @RequireCapabilities('task.manage')
+  @Post(':id/milestones/:milestoneId/tasks')
+  @ApiOperation({ summary: 'Add a task under a milestone' })
+  addTask(
+    @Param('id') id: string,
+    @Param('milestoneId') milestoneId: string,
+    @Body() dto: CreateTaskDto,
+    @CurrentUser() actor: RequestUser,
+    @Req() request: Request,
+  ): Promise<TaskSummary> {
+    return this.projects.addTask(id, milestoneId, dto, actor, request);
+  }
+
+  @RequireCapabilities('task.manage')
+  @Patch(':id/milestones/:milestoneId/tasks/:taskId')
+  @ApiOperation({ summary: 'Update a task, or tick it off' })
+  updateTask(
+    @Param('id') id: string,
+    @Param('milestoneId') milestoneId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: UpdateTaskDto,
+    @CurrentUser() actor: RequestUser,
+    @Req() request: Request,
+  ): Promise<TaskSummary> {
+    return this.projects.updateTask(id, milestoneId, taskId, dto, actor, request);
+  }
+
+  @RequireCapabilities('task.manage')
+  @Delete(':id/milestones/:milestoneId/tasks/:taskId')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Remove a task' })
+  removeTask(
+    @Param('id') id: string,
+    @Param('milestoneId') milestoneId: string,
+    @Param('taskId') taskId: string,
+    @CurrentUser() actor: RequestUser,
+    @Req() request: Request,
+  ): Promise<void> {
+    return this.projects.removeTask(id, milestoneId, taskId, actor, request);
   }
 }

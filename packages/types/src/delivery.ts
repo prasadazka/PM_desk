@@ -74,6 +74,22 @@ export const MILESTONE_STATUS_LABELS: Record<MilestoneStatus, string> = {
   BLOCKED: 'Blocked',
 };
 
+/**
+ * Tasks use the same four words as milestones, deliberately: one vocabulary
+ * for the state of work, so a badge means the same thing wherever it appears.
+ * They are listed separately rather than aliased because the two are free to
+ * diverge later, and an alias would hide that decision.
+ */
+export const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'DONE', 'BLOCKED'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  PENDING: 'Pending',
+  IN_PROGRESS: 'In progress',
+  DONE: 'Done',
+  BLOCKED: 'Blocked',
+};
+
 export const TAG_GROUPS = ['TECH', 'SERVICE', 'COMMERCIAL', 'FLAG', 'OTHER'] as const;
 export type TagGroup = (typeof TAG_GROUPS)[number];
 
@@ -114,6 +130,34 @@ export interface MilestoneSummary {
   completedAt: string | null;
   sortOrder: number;
   /** Whole days past due; 0 when not overdue or already done. */
+  daysOverdue: number;
+  /**
+   * The work inside this milestone. It is a checklist, not a measure: the
+   * project percentage still counts milestones done, so finishing tasks moves
+   * nothing on its own. A milestone is done when someone says it is.
+   */
+  tasks: TaskSummary[];
+}
+
+/**
+ * A unit of work under a milestone.
+ *
+ * Deliberately thin. There is no estimate and nothing to log time against,
+ * because this is a delivery tracker and not a timesheet — the moment a task
+ * carries minutes, people are expected to fill them in.
+ */
+export interface TaskSummary {
+  id: string;
+  milestoneId: string;
+  projectId: string;
+  title: string;
+  status: TaskStatus;
+  /** Optional: plenty of work is "before the milestone", with no date of its own. */
+  dueDate: string | null;
+  owner: { id: string; name: string } | null;
+  completedAt: string | null;
+  sortOrder: number;
+  /** Whole days past due; 0 when not overdue, not dated, or already done. */
   daysOverdue: number;
 }
 
@@ -331,6 +375,9 @@ export function isPriority(value: unknown): value is Priority {
 }
 export function isMilestoneStatus(value: unknown): value is MilestoneStatus {
   return typeof value === 'string' && (MILESTONE_STATUSES as readonly string[]).includes(value);
+}
+export function isTaskStatus(value: unknown): value is TaskStatus {
+  return typeof value === 'string' && (TASK_STATUSES as readonly string[]).includes(value);
 }
 export function isBillingModel(value: unknown): value is BillingModel {
   return typeof value === 'string' && (BILLING_MODELS as readonly string[]).includes(value);

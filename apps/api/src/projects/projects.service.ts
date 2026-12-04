@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { MilestoneSummary, ProjectDetail, ProjectSummary } from '@pm-desk/types';
+import type {
+  MilestoneSummary,
+  ProjectDetail,
+  ProjectSummary,
+  TaskSummary,
+} from '@pm-desk/types';
 import { CLOSED_PROJECT_STATUSES, CLOSED_TICKET_STATUSES } from '@pm-desk/types';
 import type { Prisma } from '@prisma/client';
 import type { Request } from 'express';
@@ -16,11 +21,20 @@ import { PrismaService } from '../prisma/prisma.service';
 import type {
   CreateMilestoneDto,
   CreateProjectDto,
+  CreateTaskDto,
   ListProjectsQueryDto,
   UpdateMilestoneDto,
   UpdateProjectDto,
+  UpdateTaskDto,
 } from './dto';
-import { projectShape, toMilestone, toProjectDetail, toProjectSummary } from './project-mapper';
+import {
+  milestoneShape,
+  projectShape,
+  toMilestone,
+  toProjectDetail,
+  toProjectSummary,
+  toTask,
+} from './project-mapper';
 
 @Injectable()
 export class ProjectsService {
@@ -355,7 +369,7 @@ export class ProjectsService {
         sortOrder: dto.sortOrder ?? project.milestones.length,
         completedAt: status === 'DONE' ? new Date() : null,
       },
-      include: { owner: { select: { id: true, name: true } } },
+      ...milestoneShape,
     });
 
     await this.audit.record({
@@ -402,7 +416,7 @@ export class ProjectsService {
         // separate thing to remember.
         completedAt: becameDone ? new Date() : reopened ? null : undefined,
       },
-      include: { owner: { select: { id: true, name: true } } },
+      ...milestoneShape,
     });
 
     await this.audit.record({
@@ -443,6 +457,132 @@ export class ProjectsService {
     });
   }
 
+  // --- tasks -------------------------------------------------------------
+  //
+  // A task belongs to a milestone, and a milestone to a project, so every one
+  // of these starts from the project: that is where visibility is decided, and
+  // it is what makes a stranger's task 404 rather than 403. Tasks do not touch
+  // progress, health or the milestone's own status — finishing the last one
+  // does not finish the milestone, because a milestone is done when someone
+  // says it is.
+
+  async addTask(
+    projectId: string,
+    milestoneId: string,
+    dto: CreateTaskDto,
+    actor: RequestUser,
+    request: Request,
+  ): Promise<TaskSummary> {
+    const project = await this.loadVisible(projectId, actor, { allowArchived: true });
+    assertNotArchived(project);
+    const milestone = this.milestoneOf(project, milestoneId);
+    this.assertOnProject(project, dto.ownerId);
+
+    const status = dto.status ?? 'PENDING';
+    const task = await this.prisma.task.create({
+      data: {
+        milestoneId: milestone.id,
+        title: dto.title,
+        status,
+        dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+        ownerId: dto.ownerId || null,
+        sortOrder: dto.sortOrder ?? milestone.tasks.length,
+        completedAt: status === 'DONE' ? new Date() : null,
+      },
+      include: { owner: { select: { id: true, name: true } } },
+    });
+
+    await this.audit.record({
+      actorId: actor.id,
+      action: 'task.create',
+      entity: 'Task',
+      entityId: task.id,
+      summary: `${actor.name} added the task "${task.title}" under "${milestone.title}" on ${project.code}`,
+      request,
+    });
+
+    return toTask(task, project.id);
+  }
+
+  async updateTask(
+    projectId: string,
+    milestoneId: string,
+    taskId: string,
+    dto: UpdateTaskDto,
+    actor: RequestUser,
+    request: Request,
+  ): Promise<TaskSummary> {
+    const project = await this.loadVisible(projectId, actor, { allowArchived: true });
+    assertNotArchived(project);
+    const milestone = this.milestoneOf(project, milestoneId);
+    const existing = milestone.tasks.find((t) => t.id === taskId);
+    if (!existing) throw new NotFoundException('That task does not exist.');
+
+    // Unless it is the person who already has it: someone taken off the
+    // project should not block every other edit to their old tasks.
+    if (dto.ownerId !== undefined && dto.ownerId !== existing.ownerId) {
+      this.assertOnProject(project, dto.ownerId);
+    }
+
+    const nextStatus = dto.status ?? existing.status;
+    const becameDone = nextStatus === 'DONE' && existing.status !== 'DONE';
+    const reopened = nextStatus !== 'DONE' && existing.status === 'DONE';
+
+    const task = await this.prisma.task.update({
+      where: { id: taskId },
+      data: {
+        title: dto.title ?? undefined,
+        // `null` clears the date; leaving the field out keeps it.
+        dueDate:
+          dto.dueDate !== undefined ? (dto.dueDate ? new Date(dto.dueDate) : null) : undefined,
+        status: dto.status ?? undefined,
+        ownerId: dto.ownerId !== undefined ? dto.ownerId || null : undefined,
+        sortOrder: dto.sortOrder ?? undefined,
+        completedAt: becameDone ? new Date() : reopened ? null : undefined,
+      },
+      include: { owner: { select: { id: true, name: true } } },
+    });
+
+    await this.audit.record({
+      actorId: actor.id,
+      action: becameDone ? 'task.complete' : 'task.update',
+      entity: 'Task',
+      entityId: taskId,
+      summary: becameDone
+        ? `${actor.name} finished the task "${task.title}" on ${project.code}`
+        : `${actor.name} updated the task "${task.title}" on ${project.code}`,
+      metadata: { changed: Object.keys(dto) },
+      request,
+    });
+
+    return toTask(task, project.id);
+  }
+
+  async removeTask(
+    projectId: string,
+    milestoneId: string,
+    taskId: string,
+    actor: RequestUser,
+    request: Request,
+  ): Promise<void> {
+    const project = await this.loadVisible(projectId, actor, { allowArchived: true });
+    assertNotArchived(project);
+    const milestone = this.milestoneOf(project, milestoneId);
+    const existing = milestone.tasks.find((t) => t.id === taskId);
+    if (!existing) throw new NotFoundException('That task does not exist.');
+
+    await this.prisma.task.delete({ where: { id: taskId } });
+
+    await this.audit.record({
+      actorId: actor.id,
+      action: 'task.delete',
+      entity: 'Task',
+      entityId: taskId,
+      summary: `${actor.name} removed the task "${existing.title}" from ${project.code}`,
+      request,
+    });
+  }
+
   // --- internals ---------------------------------------------------------
 
   /**
@@ -458,6 +598,26 @@ export class ProjectsService {
   private withMoneyVisibility<T extends ProjectSummary>(project: T, actor: RequestUser): T {
     if (actor.capabilities.includes('budget.view')) return project;
     return { ...project, budgetAllocatedMinor: null, outstandingInvoiceMinor: null };
+  }
+
+  /**
+   * The milestone a task hangs off, from the project already loaded for this
+   * caller. Going through the project is what keeps the permission check in
+   * one place: a milestone id alone would say nothing about who may touch it.
+   */
+  private milestoneOf(
+    project: {
+      milestones: {
+        id: string;
+        title: string;
+        tasks: { id: string; status: string; title: string; ownerId: string | null }[];
+      }[];
+    },
+    milestoneId: string,
+  ) {
+    const milestone = project.milestones.find((m) => m.id === milestoneId);
+    if (!milestone) throw new NotFoundException('That milestone does not exist.');
+    return milestone;
   }
 
   private visibilityFilter(actor: RequestUser): Prisma.ProjectWhereInput {
@@ -554,6 +714,33 @@ export class ProjectsService {
       const unique = [...new Set(tagIds)];
       const found = await this.prisma.tag.count({ where: { id: { in: unique } } });
       if (found !== unique.length) throw new BadRequestException('One of those tags no longer exists.');
+    }
+  }
+
+  /**
+   * A task may only be given to someone on the project.
+   *
+   * The dropdown used to list everyone in the company, and the server took
+   * whatever it was handed, so a task could be dropped on a person who cannot
+   * open the project it belongs to. It then sat in their "Yours to do" with
+   * nowhere to go. Being on the project — its manager, or one of its members —
+   * is the same thing as being able to open it, which is what makes the task
+   * reachable.
+   */
+  private assertOnProject(
+    project: {
+      managerId: string;
+      members: { user: { id: string } }[];
+    },
+    userId?: string | null,
+  ): void {
+    if (!userId) return;
+    const onIt =
+      userId === project.managerId || project.members.some((m) => m.user.id === userId);
+    if (!onIt) {
+      throw new BadRequestException(
+        'That person is not on this project. Add them to it first, then give them the task.',
+      );
     }
   }
 

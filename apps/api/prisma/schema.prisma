@@ -52,6 +52,7 @@ model User {
   managedProjects Project[]       @relation("ProjectManager")
   projectRoles    ProjectMember[]
   ownedMilestones Milestone[]     @relation("MilestoneOwner")
+  ownedTasks      Task[]          @relation("TaskOwner")
   raisedTickets   Ticket[]        @relation("TicketRaisedBy")
   recordedCosts   CostEntry[]     @relation("CostRecordedBy")
   authoredNotes   ProjectNote[]   @relation("NoteAuthor")
@@ -286,6 +287,7 @@ model Milestone {
   completedAt DateTime?
   sortOrder   Int       @default(0)
 
+  tasks       Task[]
   tickets     Ticket[]
   invoices    Invoice[]
   attachments Attachment[]
@@ -294,6 +296,43 @@ model Milestone {
   updatedAt DateTime @updatedAt
 
   @@index([projectId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+/// A unit of work under a milestone.
+///
+/// Deliberately thin: a title, who has it, where it stands and when it is
+/// wanted. There is no estimate and nothing to log time against, because the
+/// moment a task carries minutes somebody is expected to fill them in, and
+/// this is a delivery tracker rather than a timesheet.
+///
+/// Tasks do not move the project percentage. That still counts milestones
+/// done, so a milestone is finished when someone says it is, not when its
+/// checklist empties.
+model Task {
+  id          String    @id @default(cuid())
+  milestoneId String
+  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  title  String
+  status String @default("PENDING")
+
+  /// Optional, unlike a milestone's: plenty of work is simply "before the
+  /// milestone" and has no date of its own.
+  dueDate DateTime?
+
+  ownerId String?
+  owner   User?   @relation("TaskOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  completedAt DateTime?
+  sortOrder   Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([milestoneId])
+  @@index([ownerId])
   @@index([dueDate])
   @@index([status])
 }

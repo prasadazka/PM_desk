@@ -1,5 +1,6 @@
 import {
   MILESTONE_STATUSES,
+  TASK_STATUSES,
   PRIORITIES,
   PROJECT_MEMBER_ROLES,
   PROJECT_STATUSES,
@@ -11,6 +12,7 @@ import {
   type ProjectMemberRole,
   type ProjectStatus,
   type ProjectType,
+  type TaskStatus,
 } from '@pm-desk/types';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -317,6 +319,62 @@ export class UpdateMilestoneDto {
   @IsOptional()
   @IsIn(MILESTONE_STATUSES)
   status?: MilestoneStatus;
+
+  @IsOptional()
+  @IsString()
+  ownerId?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+/**
+ * A task carries less than a milestone on purpose: no deliverable text, and a
+ * due date that may be left off, because much of this work is simply "before
+ * the milestone" and has no date of its own.
+ */
+export class CreateTaskDto {
+  @IsString()
+  @MinLength(2, { message: 'Give the task a title.' })
+  @MaxLength(160)
+  @Transform(trim)
+  title!: string;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'That due date is not a date.' })
+  dueDate?: string | null;
+
+  @IsOptional()
+  @IsIn(TASK_STATUSES)
+  status?: TaskStatus;
+
+  @IsOptional()
+  @IsString()
+  ownerId?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+export class UpdateTaskDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2, { message: 'Give the task a title.' })
+  @MaxLength(160)
+  @Transform(trim)
+  title?: string;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'That due date is not a date.' })
+  dueDate?: string | null;
+
+  @IsOptional()
+  @IsIn(TASK_STATUSES)
+  status?: TaskStatus;
 
   @IsOptional()
   @IsString()

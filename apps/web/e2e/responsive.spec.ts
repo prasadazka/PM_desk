@@ -14,7 +14,9 @@ const day = (offset: number): string => {
  * content that makes a card refuse to shrink on a narrow phone. Without it
  * the overflow checks below are measuring an empty page.
  */
-async function seedWideProject(request: APIRequestContext): Promise<void> {
+async function seedWideProject(
+  request: APIRequestContext,
+): Promise<{ projectId: string }> {
   const token = await adminToken(request);
   const auth = { Authorization: `Bearer ${token}` };
   const stamp = Date.now().toString(36);
@@ -38,18 +40,49 @@ async function seedWideProject(request: APIRequestContext): Promise<void> {
     })
   ).json();
 
-  await request.post('/api/v1/projects', {
-    headers: auth,
-    data: {
-      name: `Wide project with a deliberately long name ${stamp}`,
-      clientId: client.id,
-      managerId: me.id,
-      startDate: day(-30),
-      plannedEndDate: day(30),
-      tagIds,
-      members: [],
-    },
-  });
+  const project = await (
+    await request.post('/api/v1/projects', {
+      headers: auth,
+      data: {
+        name: `Wide project with a deliberately long name ${stamp}`,
+        clientId: client.id,
+        managerId: me.id,
+        startDate: day(-30),
+        plannedEndDate: day(30),
+        tagIds,
+        members: [],
+      },
+    })
+  ).json();
+
+  // A milestone carrying tasks, because an empty list cannot overflow — which
+  // is how four sideways-scrolling bugs got past this suite before: it ran
+  // against pages with nothing on them.
+  const milestone = await (
+    await request.post(`/api/v1/projects/${project.id as string}/milestones`, {
+      headers: auth,
+      data: {
+        title: `Milestone with a deliberately long title that has to wrap ${stamp}`,
+        dueDate: day(4),
+        ownerId: me.id,
+      },
+    })
+  ).json();
+
+  for (const [title, dueDate] of [
+    [`A task whose title is long enough to need wrapping on a narrow phone ${stamp}`, day(-3)],
+    [`Second task, undated, also unreasonably long for its own good ${stamp}`, null],
+  ] as const) {
+    await request.post(
+      `/api/v1/projects/${project.id as string}/milestones/${milestone.id as string}/tasks`,
+      {
+        headers: auth,
+        data: { title, dueDate, ownerId: me.id },
+      },
+    );
+  }
+
+  return { projectId: project.id as string };
 }
 
 /**
@@ -107,12 +140,15 @@ test.describe('Layout', () => {
   test('nothing scrolls sideways, on any main page', async ({ page, request }) => {
     // Seeded first: an empty list cannot overflow, so without data this test
     // passes no matter what the cards do. Long names and tags are the point.
-    await seedWideProject(request);
+    const { projectId } = await seedWideProject(request);
     await signInAsAdmin(page);
 
     for (const path of [
       '/',
       '/projects',
+      // The project page carries the most in one column — milestones, their
+      // tasks, owners and dates — so it is the one most likely to push wide.
+      `/projects/${projectId}`,
       '/tickets',
       '/budget',
       '/maintenance',

@@ -9,6 +9,7 @@ import type {
   ProjectSummary,
   ProjectType,
   TagGroup,
+  TaskSummary,
 } from '@pm-desk/types';
 import type { Prisma } from '@prisma/client';
 
@@ -23,9 +24,24 @@ import {
   isProjectStatus,
   isProjectType,
   isTagGroup,
+  isTaskStatus,
   isTicketOpen,
   isTicketStatus,
 } from '@pm-desk/types';
+
+/**
+ * What a milestone needs to come back whole: its owner and its tasks.
+ * Shared so a write path cannot return a milestone with its tasks missing.
+ */
+export const milestoneShape = {
+  include: {
+    owner: { select: { id: true, name: true } },
+    tasks: {
+      include: { owner: { select: { id: true, name: true } } },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    },
+  },
+} satisfies Prisma.MilestoneDefaultArgs;
 
 /** Everything the summary and detail mappers below need, selected once. */
 export const projectShape = {
@@ -35,7 +51,7 @@ export const projectShape = {
     team: { select: { id: true, name: true } },
     tags: { include: { tag: true } },
     milestones: {
-      include: { owner: { select: { id: true, name: true } } },
+      ...milestoneShape,
       orderBy: [{ dueDate: 'asc' }, { sortOrder: 'asc' }],
     },
     invoices: {
@@ -84,6 +100,18 @@ type MilestoneRow = {
   deliverable: string | null;
   dueDate: Date;
   status: string;
+  completedAt: Date | null;
+  sortOrder: number;
+  owner: { id: string; name: string } | null;
+  tasks: TaskRow[];
+};
+
+export type TaskRow = {
+  id: string;
+  milestoneId: string;
+  title: string;
+  status: string;
+  dueDate: Date | null;
   completedAt: Date | null;
   sortOrder: number;
   owner: { id: string; name: string } | null;
@@ -144,6 +172,25 @@ const asMemberRole = (v: string): ProjectMemberRole =>
   isProjectMemberRole(v) ? v : 'MEMBER';
 const safeTicketStatus = (v: string) => (isTicketStatus(v) ? v : 'NEW');
 
+export function toTask(row: TaskRow, projectId: string, now = new Date()): TaskSummary {
+  const status = isTaskStatus(row.status) ? row.status : 'PENDING';
+  return {
+    id: row.id,
+    milestoneId: row.milestoneId,
+    projectId,
+    title: row.title,
+    status,
+    dueDate: row.dueDate?.toISOString() ?? null,
+    owner: row.owner,
+    completedAt: row.completedAt?.toISOString() ?? null,
+    sortOrder: row.sortOrder,
+    // Undated work is never late. It is waiting on the milestone's own date,
+    // which is the one being tracked.
+    daysOverdue:
+      status === 'DONE' || !row.dueDate ? 0 : daysOverdue(row.dueDate, now),
+  };
+}
+
 export function toMilestone(row: MilestoneRow, now = new Date()): MilestoneSummary {
   const status = isMilestoneStatus(row.status) ? row.status : 'PENDING';
   return {
@@ -157,6 +204,7 @@ export function toMilestone(row: MilestoneRow, now = new Date()): MilestoneSumma
     completedAt: row.completedAt?.toISOString() ?? null,
     sortOrder: row.sortOrder,
     daysOverdue: status === 'DONE' ? 0 : daysOverdue(row.dueDate, now),
+    tasks: (row.tasks ?? []).map((t) => toTask(t, row.projectId, now)),
   };
 }
 

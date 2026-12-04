@@ -46,6 +46,9 @@ export const CAPABILITIES = [
   // project leaves the running list, and undoing it should not be routine.
   'project.restore',
   'milestone.manage',
+  // Tasks sit under a milestone and are managed by whoever is doing the work,
+  // which is the same rule milestones follow.
+  'task.manage',
   'progress.update',
 
   // money
@@ -83,6 +86,7 @@ const MEMBER_CAPS: Capability[] = [
   'project.read.own',
   'progress.update',
   'milestone.manage',
+  'task.manage',
   'ticket.read',
   'ticket.create',
   'ticket.update',

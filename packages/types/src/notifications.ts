@@ -97,6 +97,24 @@ export interface DashboardMilestoneRow {
   owner: { id: string; name: string } | null;
 }
 
+/**
+ * A task assigned to the person asking, for the "Yours to do" panel.
+ *
+ * Carries the milestone and project it sits under, because a task title on
+ * its own ("Fix the validation") says nothing about which piece of work it
+ * belongs to.
+ */
+export interface DashboardTaskRow {
+  id: string;
+  title: string;
+  project: { id: string; code: string; name: string };
+  milestone: { id: string; title: string };
+  /** Null where the task has no date of its own. */
+  dueDate: string | null;
+  /** Positive once past due; 0 when undated or not yet due. */
+  daysOverdue: number;
+}
+
 export interface DashboardTicketRow {
   id: string;
   number: string;
@@ -153,6 +171,15 @@ export interface DashboardSummary {
     attention: DashboardProjectRow[];
     milestonesOverdue: DashboardMilestoneRow[];
     milestonesDueSoon: DashboardMilestoneRow[];
+  };
+
+  /**
+   * Open tasks assigned to the person asking, soonest first. Always present,
+   * for everyone: a task is their own work, not someone else's figures.
+   */
+  tasks: {
+    open: number;
+    mine: DashboardTaskRow[];
   };
 
   tickets: {

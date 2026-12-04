@@ -3,6 +3,8 @@ import type {
   MilestoneStatus,
   MilestoneSummary,
   ProjectDetail,
+  TaskStatus,
+  TaskSummary,
   TicketSummary,
   UserSummary,
 } from '@pm-desk/types';
@@ -12,6 +14,8 @@ import {
   MILESTONE_STATUS_LABELS,
   PROJECT_MEMBER_ROLE_LABELS,
   PROJECT_TYPE_LABELS,
+  TASK_STATUSES,
+  TASK_STATUS_LABELS,
   formatMinor,
   formatMinutes,
 } from '@pm-desk/types';
@@ -142,6 +146,19 @@ export function ProjectDetailPage() {
   const open = project.milestones.filter((m) => m.status !== 'DONE');
   const done = project.milestones.filter((m) => m.status === 'DONE');
 
+  /**
+   * Who a task on this project can be given to: its manager and its members.
+   * Being on the project is the same thing as being able to open it, which is
+   * what makes a task handed over actually reachable. The manager is listed
+   * first and only once — they are often a member as well.
+   */
+  const projectPeople = [
+    { id: project.manager.id, name: project.manager.name },
+    ...project.members
+      .filter((member) => member.id !== project.manager.id)
+      .map((member) => ({ id: member.id, name: member.name })),
+  ];
+
   return (
     <>
       <div className="px-4 pt-5 lg:px-6 lg:pt-6">
@@ -217,7 +234,10 @@ export function ProjectDetailPage() {
           <div className="min-w-0 space-y-4">
             <section className="card p-4">
               <div className="flex items-baseline gap-3">
-                <span className="tnum text-3xl font-bold -tracking-[1px]">
+                <span
+                  data-testid="project-progress"
+                  className="tnum text-3xl font-bold -tracking-[1px]"
+                >
                   {project.progress}%
                 </span>
                 <span className="flex-1 text-xs font-medium text-muted">
@@ -278,13 +298,17 @@ export function ProjectDetailPage() {
                     <MilestoneRow
                       key={milestone.id}
                       milestone={milestone}
+                      projectId={id}
+                      people={projectPeople}
                       canManage={can('milestone.manage') && !project.isArchived}
+                      canManageTasks={can('task.manage') && !project.isArchived}
                       busy={toggleDone.isPending}
                       onToggle={(doneNow) =>
                         toggleDone.mutate({ milestone, done: doneNow })
                       }
                       onEdit={() => setEditingMilestone(milestone)}
                       onRemove={() => setRemoving(milestone)}
+                      onTasksChanged={refresh}
                     />
                   ))}
                 </ul>
@@ -543,24 +567,32 @@ function Fact({
 
 function MilestoneRow({
   milestone,
+  projectId,
+  people,
   canManage,
+  canManageTasks,
   busy,
   onToggle,
   onEdit,
   onRemove,
+  onTasksChanged,
 }: {
   milestone: MilestoneSummary;
+  projectId: string;
+  people: { id: string; name: string }[];
   canManage: boolean;
+  canManageTasks: boolean;
   busy: boolean;
   onToggle: (done: boolean) => void;
   onEdit: () => void;
   onRemove: () => void;
+  onTasksChanged: () => void;
 }) {
   const isDone = milestone.status === 'DONE';
   const late = milestone.daysOverdue > 0;
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-start gap-3 px-4 py-3">
       <button
         type="button"
         disabled={!canManage || busy}
@@ -603,10 +635,21 @@ function MilestoneRow({
             <span className="text-muted"> · {milestone.owner.name}</span>
           ) : null}
         </p>
+
+        <TaskList
+          projectId={projectId}
+          milestone={milestone}
+          people={people}
+          canManage={canManageTasks}
+          onChanged={onTasksChanged}
+        />
       </div>
 
       {canManage ? (
-        <div className="flex shrink-0 gap-1">
+        /* Full width below the content on a phone, inline from `sm` up: side
+           by side they left a 320px row about 130px for the milestone title,
+           its dates and everything under it. */
+        <div className="flex w-full shrink-0 justify-end gap-1 sm:w-auto">
           <button
             type="button"
             onClick={onEdit}
@@ -689,7 +732,7 @@ function MilestoneSheet({
       open={target !== null}
       onClose={onClose}
       title={isNew ? 'Add a milestone' : 'Edit milestone'}
-      description="Milestones are how progress is worked out — there are no tasks below this."
+      description="Milestones are how progress is worked out. Tasks sit under them as a checklist and do not move the percentage."
       footer={
         <button
           type="submit"
@@ -804,4 +847,402 @@ function MilestoneSheet({
 function describe(cause: unknown): string {
   if (cause instanceof ApiError) return cause.messages.join(' ');
   return 'Could not reach the server. Try again.';
+}
+
+/**
+ * The checklist under a milestone.
+ *
+ * Adding is a single line of text and the Enter key, because this is the thing
+ * people do most and anything heavier means they stop doing it. Everything
+ * else about a task — who has it, when it is wanted, whether it is blocked —
+ * is behind the title, where it does not slow the common case down.
+ *
+ * Ticking tasks off moves nothing: the project percentage still counts
+ * milestones. The count below says "3 of 7" rather than showing a bar, so it
+ * cannot be mistaken for progress.
+ */
+function TaskList({
+  projectId,
+  milestone,
+  people,
+  canManage,
+  onChanged,
+}: {
+  projectId: string;
+  milestone: MilestoneSummary;
+  /** Only the people on this project — see TaskSheet. */
+  people: { id: string; name: string }[];
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState<TaskSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const base = `/projects/${projectId}/milestones/${milestone.id}/tasks`;
+  const tasks = milestone.tasks;
+  const done = tasks.filter((task) => task.status === 'DONE').length;
+
+  const add = useMutation({
+    mutationFn: (title: string) =>
+      api<TaskSummary>(base, { method: 'POST', body: { title } }),
+    onSuccess: () => {
+      setDraft('');
+      setError(null);
+      onChanged();
+    },
+    onError: (cause) => setError(describe(cause)),
+  });
+
+  const toggle = useMutation({
+    mutationFn: ({ task, isDone }: { task: TaskSummary; isDone: boolean }) =>
+      api<TaskSummary>(`${base}/${task.id}`, {
+        method: 'PATCH',
+        body: { status: isDone ? 'DONE' : 'PENDING' },
+      }),
+    onSuccess: onChanged,
+    onError: (cause) => setError(describe(cause)),
+  });
+
+  const submitDraft = () => {
+    const title = draft.trim();
+    if (title.length < 2 || add.isPending) return;
+    add.mutate(title);
+  };
+
+  if (tasks.length === 0 && !canManage) return null;
+
+  return (
+    <div className="mt-2">
+      {tasks.length > 0 ? (
+        <>
+          <p className="text-[12px] font-semibold text-muted">
+            {done} of {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} done
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {tasks.map((task) => {
+              const isDone = task.status === 'DONE';
+              const late = task.daysOverdue > 0;
+              return (
+                <li key={task.id} className="flex items-start gap-2">
+                  <button
+                    type="button"
+                    disabled={!canManage || toggle.isPending}
+                    onClick={() => toggle.mutate({ task, isDone: !isDone })}
+                    aria-label={isDone ? `Reopen ${task.title}` : `Mark ${task.title} done`}
+                    aria-pressed={isDone}
+                    className={`mt-[3px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border-2 transition-colors ${
+                      isDone
+                        ? 'border-ok bg-ok text-white'
+                        : 'border-field bg-surface text-transparent hover:border-ok'
+                    } ${canManage ? 'cursor-pointer' : 'cursor-default'}`}
+                  >
+                    <CheckIcon size={11} />
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      disabled={!canManage}
+                      onClick={() => setEditing(task)}
+                      title={canManage ? 'Edit this task' : undefined}
+                      className={`block w-full text-left text-[12px] font-medium ${
+                        isDone ? 'text-muted line-through' : ''
+                      } ${canManage ? 'hover:underline' : 'cursor-default'}`}
+                    >
+                      {task.title}
+                    </button>
+                    {task.owner || task.dueDate || task.status === 'BLOCKED' ? (
+                      <p className="text-[12px] font-medium text-muted">
+                        {task.status === 'BLOCKED' ? (
+                          <span className="font-bold text-bad-ink">Blocked</span>
+                        ) : null}
+                        {task.status === 'BLOCKED' && (task.owner || task.dueDate) ? ' · ' : ''}
+                        {task.owner ? task.owner.name : ''}
+                        {task.owner && task.dueDate ? ' · ' : ''}
+                        {task.dueDate ? (
+                          <span className={late ? 'font-bold text-bad-ink' : ''}>
+                            {late
+                              ? `${formatDay(task.dueDate)} · ${task.daysOverdue}d late`
+                              : formatDay(task.dueDate)}
+                          </span>
+                        ) : null}
+                      </p>
+                    ) : null}
+                  </div>
+
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+
+      {error ? (
+        <p className="mt-1.5 text-[12px] font-semibold text-bad-ink">{error}</p>
+      ) : null}
+
+      {canManage ? (
+        adding || tasks.length > 0 ? (
+          <div className="mt-1.5 flex items-center gap-2">
+            <input
+              value={draft}
+              autoFocus={adding}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setError(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  submitDraft();
+                }
+                if (event.key === 'Escape') {
+                  setDraft('');
+                  setAdding(false);
+                }
+              }}
+              placeholder="Add a task"
+              aria-label={`Add a task under ${milestone.title}`}
+              className="input h-9 flex-1 text-[12px]"
+            />
+            <button
+              type="button"
+              onClick={submitDraft}
+              disabled={draft.trim().length < 2 || add.isPending}
+              className="btn-secondary h-9 shrink-0 px-2.5 text-xs"
+            >
+              {add.isPending ? <Spinner /> : null}
+              Add
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="mt-1 rounded-field py-1 text-[12px] font-semibold text-accent hover:underline"
+          >
+            Add a task
+          </button>
+        )
+      ) : null}
+
+      <TaskSheet
+        projectId={projectId}
+        milestoneId={milestone.id}
+        people={people}
+        task={editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          onChanged();
+        }}
+      />
+    </div>
+  );
+}
+
+/** Everything about a task that is not its title. */
+function TaskSheet({
+  projectId,
+  milestoneId,
+  people,
+  task,
+  onClose,
+  onSaved,
+}: {
+  projectId: string;
+  milestoneId: string;
+  /**
+   * The people on this project, not everyone in the company. The list used to
+   * be every user, which meant a task could be handed to someone who cannot
+   * open the project it belongs to — it then sat in their "Yours to do" with
+   * nowhere to go. The server refuses that too; this stops it being offered.
+   */
+  people: { id: string; name: string }[];
+  task: TaskSummary | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [status, setStatus] = useState<TaskStatus>('PENDING');
+  const [ownerId, setOwnerId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  // A second tap rather than a dialog on top of a dialog: nesting modals
+  // breaks the focus trap, and a task is cheap enough to retype.
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  // Someone taken off the project since keeps their name here, so opening
+  // one of their old tasks does not quietly reassign it.
+  const options =
+    task?.owner && !people.some((person) => person.id === task.owner!.id)
+      ? [...people, { ...task.owner, name: `${task.owner.name} (no longer on this project)` }]
+      : people;
+
+  useEffect(() => {
+    if (!task) return;
+    setError(null);
+    setTitle(task.title);
+    setDueDate(task.dueDate ? task.dueDate.slice(0, 10) : '');
+    setStatus(task.status);
+    setOwnerId(task.owner?.id ?? '');
+    setConfirmRemove(false);
+  }, [task]);
+
+  const save = useMutation({
+    mutationFn: () =>
+      api<TaskSummary>(`/projects/${projectId}/milestones/${milestoneId}/tasks/${task!.id}`, {
+        method: 'PATCH',
+        body: {
+          title: title.trim(),
+          // An empty field clears the date rather than leaving the old one.
+          dueDate: dueDate || null,
+          status,
+          ownerId: ownerId || null,
+        },
+      }),
+    onSuccess: onSaved,
+    onError: (cause) => setError(describe(cause)),
+  });
+
+  const remove = useMutation({
+    mutationFn: () =>
+      api<void>(`/projects/${projectId}/milestones/${milestoneId}/tasks/${task!.id}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: onSaved,
+    onError: (cause) => {
+      setConfirmRemove(false);
+      setError(describe(cause));
+    },
+  });
+
+  return (
+    <Sheet
+      open={task !== null}
+      onClose={onClose}
+      title="Edit task"
+      description="A task is a piece of work under this milestone. Finishing it does not change the project percentage."
+      footer={
+        <button
+          type="submit"
+          form="task-form"
+          disabled={save.isPending || title.trim().length < 2}
+          className="btn-primary w-full"
+        >
+          {save.isPending ? <Spinner /> : null}
+          {save.isPending ? 'Saving' : 'Save changes'}
+        </button>
+      }
+    >
+      <form
+        id="task-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (save.isPending) return;
+          setError(null);
+          save.mutate();
+        }}
+        className="space-y-4"
+        noValidate
+      >
+        {error ? <Alert tone="error">{error}</Alert> : null}
+
+        <div>
+          <label htmlFor="task-title" className="label">
+            Title
+          </label>
+          <input
+            id="task-title"
+            required
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setError(null);
+            }}
+            className="input mt-1.5"
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="task-due" className="label">
+              Due date
+            </label>
+            <input
+              id="task-due"
+              type="date"
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
+              className="input mt-1.5"
+            />
+            <p className="mt-1 text-[12px] font-medium text-muted">
+              Optional. Leave it empty for work that simply happens before the milestone.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="task-status" className="label">
+              Status
+            </label>
+            <select
+              id="task-status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as TaskStatus)}
+              className="input mt-1.5"
+            >
+              {TASK_STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {TASK_STATUS_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="task-owner" className="label">
+            Who has it
+          </label>
+          <select
+            id="task-owner"
+            value={ownerId}
+            onChange={(event) => setOwnerId(event.target.value)}
+            className="input mt-1.5"
+          >
+            <option value="">Nobody yet</option>
+            {options.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[12px] font-medium text-muted">
+            Only people on this project. Add someone to it first to give them work here.
+          </p>
+        </div>
+      </form>
+
+      <div className="mt-6 border-t border-line pt-4">
+        <button
+          type="button"
+          onClick={() => (confirmRemove ? remove.mutate() : setConfirmRemove(true))}
+          disabled={remove.isPending}
+          aria-label={
+            confirmRemove ? `Confirm removing ${task?.title ?? 'this task'}` : undefined
+          }
+          className={`h-10 rounded-field px-3 text-xs font-semibold ${
+            confirmRemove
+              ? 'bg-bad text-white'
+              : 'text-bad-ink hover:bg-bad-soft'
+          }`}
+        >
+          {remove.isPending ? <Spinner /> : null}
+          {confirmRemove ? 'Tap again to remove it' : 'Remove task'}
+        </button>
+      </div>
+    </Sheet>
+  );
 }

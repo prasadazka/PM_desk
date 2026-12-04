@@ -7,6 +7,7 @@ import type {
   DashboardMilestoneRow,
   DashboardProjectRow,
   DashboardSummary,
+  DashboardTaskRow,
   DashboardTicketRow,
   ProjectHealth,
 } from '@pm-desk/types';
@@ -220,6 +221,8 @@ export class DashboardService {
 
     ticketRows.sort((a, b) => b.ageDays - a.ageDays);
 
+    const myTasks = await this.myTasks(actor, projectIds, now);
+
     return {
       scope,
       generatedAt: now.toISOString(),
@@ -230,6 +233,7 @@ export class DashboardService {
         milestonesOverdue: overdue.slice(0, DASHBOARD_LIST_LIMIT),
         milestonesDueSoon: soon.slice(0, DASHBOARD_LIST_LIMIT),
       },
+      tasks: myTasks,
       tickets: {
         open: ticketRows.length,
         byBucket,
@@ -400,6 +404,60 @@ export class DashboardService {
   // --- internals -----------------------------------------------------------
 
   /** The same scoping the rest of the app uses: the whole portfolio, or mine. */
+  /**
+   * Open tasks belonging to the person asking.
+   *
+   * Scoped to the projects already loaded for them, so a task on a project
+   * they cannot see cannot appear here even if someone assigned it to them.
+   * Dated work comes first and in date order; undated work follows, because a
+   * task with no date is not late and should not push a dated one down.
+   */
+  private async myTasks(
+    actor: RequestUser,
+    projectIds: string[],
+    now: Date,
+  ): Promise<{ open: number; mine: DashboardTaskRow[] }> {
+    if (projectIds.length === 0) return { open: 0, mine: [] };
+
+    const tasks = await this.prisma.task.findMany({
+      where: {
+        ownerId: actor.id,
+        status: { not: 'DONE' },
+        milestone: { projectId: { in: projectIds } },
+      },
+      select: {
+        id: true,
+        title: true,
+        dueDate: true,
+        milestone: {
+          select: {
+            id: true,
+            title: true,
+            project: { select: { id: true, code: true, name: true } },
+          },
+        },
+      },
+    });
+
+    const rows: DashboardTaskRow[] = tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      project: task.milestone.project,
+      milestone: { id: task.milestone.id, title: task.milestone.title },
+      dueDate: task.dueDate?.toISOString() ?? null,
+      daysOverdue: task.dueDate ? Math.max(0, daysBetween(task.dueDate, now)) : 0,
+    }));
+
+    rows.sort((a, b) => {
+      if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+      if (a.dueDate) return -1;
+      if (b.dueDate) return 1;
+      return a.title.localeCompare(b.title);
+    });
+
+    return { open: rows.length, mine: rows.slice(0, DASHBOARD_LIST_LIMIT) };
+  }
+
   private visible(actor: RequestUser): Prisma.ProjectWhereInput {
     if (actor.capabilities.includes('project.read.all')) return {};
     return {
